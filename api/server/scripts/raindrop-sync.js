@@ -54,4 +54,12 @@ main()
     console.error("[raindrop-sync] fatal: " + (err && err.message));
     process.exitCode = 1;
   })
-  .finally(() => mongoose.disconnect().catch(() => undefined));
+  .finally(() => {
+    // Disconnect best-effort, then force exit: the service modules pulled in
+    // above keep event-loop handles (timers/sockets) open after the work is
+    // done, so without an explicit exit Node hangs here forever and the cron
+    // flock stays held (seen 23/11 + 28/11). The short delay lets pending
+    // stdout flush before exiting.
+    mongoose.disconnect().catch(() => undefined);
+    setTimeout(() => process.exit(process.exitCode || 0), 500);
+  });
