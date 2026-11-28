@@ -13,6 +13,12 @@
 const path = require('path');
 require('module-alias')({ base: path.resolve(__dirname, '../..') });
 const mongoose = require('mongoose');
+// No auto-indexing: this is a short-lived cron script, and the long-lived
+// server already builds the indexes. Without this, Mongoose starts a
+// background index build for every model on connect, and the forced exit
+// below kills the connection mid-build, flooding the cron log with
+// "Index build failed" errors.
+mongoose.set('autoIndex', false);
 const { getEntitlement } = require('@librechat/api');
 const { createModels } = require('@librechat/data-schemas');
 const { SkyloomConnection, syncSkyloomForUser } = require('~/server/services/skyloom');
