@@ -178,7 +178,7 @@ export type RumProxyResult =
   | 'collector_5xx'
   | 'collector_error'
   | 'collector_timeout';
-export type ShareLinkOperation = 'create' | 'update';
+export type ShareLinkOperation = 'create' | 'update' | 'public';
 export type ShareLinkRejectionCode = 'TARGET_MESSAGE_NOT_FOUND' | 'NO_MESSAGES';
 export type RedisClient = 'ioredis' | 'keyv';
 export type RedisOperationStatus = 'success' | 'error';

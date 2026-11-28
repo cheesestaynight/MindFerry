@@ -15,6 +15,7 @@
     "prepare": "node -e \"import('husky').then((h) => h.default()).catch(() => {})\"",
     "update": "node config/update.js",
     "add-balance": "node config/add-balance.js",
+    "set-subscription": "node config/set-subscription.js",
     "set-balance": "node config/set-balance.js",
     "list-balances": "node config/list-balances.js",
     "user-stats": "node config/user-stats.js",
@@ -278,5 +279,8 @@
       "admin/",
       "packages/"
     ]
+  },
+  "dependencies": {
+    "stripe": "^23.1.0"
   }
 }
