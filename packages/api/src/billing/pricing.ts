@@ -25,7 +25,7 @@ export const FOUNDING_MONTHLY_PRICE_USD = 4.99;
 
 export const FOUNDING_SLOT_LIMIT = 25;
 export const FOUNDING_LOCK_MONTHS = 12;
-export const TRIAL_DAYS = 30;
+export const TRIAL_DAYS = 14;
 export const GRACE_DAYS = 3;
 
 /** Free library cap: 25 documents. Pro and Founding are unlimited. */
@@ -33,7 +33,7 @@ export const FREE_LIBRARY_DOC_CAP = 25;
 
 /**
  * AI allowance in Balance tokenCredits (1,000 credits = $0.001 list cost).
- * Trial users get the Pro allowance for 30 days.
+ * Trial users get the Pro allowance for 14 days.
  */
 export const AI_CREDITS_MONTHLY: Record<SubscriptionPlanId, number> = {
   free: 500_000,

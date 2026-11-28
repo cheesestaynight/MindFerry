@@ -1,4 +1,4 @@
-// A2: Founding checkout must carry the same 30-day trial as Pro.
+// A2: Founding checkout must carry the same 14-day trial as Pro.
 // The Stripe client is mocked; no network call and no payment is made.
 const express = require('express');
 const request = require('supertest');
@@ -91,7 +91,7 @@ describe('POST /billing/checkout trial', () => {
     mockUser.foundingSlotClaimed = false;
   });
 
-  it('attaches trial_period_days=30 to a Founding checkout session', async () => {
+  it('attaches trial_period_days=14 to a Founding checkout session', async () => {
     const app = createApp();
     const res = await request(app).post('/billing/checkout').send({ plan: 'founding' });
     expect(res.status).toBe(200);
@@ -100,17 +100,17 @@ describe('POST /billing/checkout trial', () => {
     const params = mockCreateCheckoutSession.mock.calls[0][0];
     expect(params.mode).toBe('subscription');
     expect(params.line_items).toEqual([{ price: 'price_test_founding', quantity: 1 }]);
-    expect(params.subscription_data.trial_period_days).toBe(30);
+    expect(params.subscription_data.trial_period_days).toBe(14);
   });
 
-  it('keeps trial_period_days=30 on a Pro checkout session', async () => {
+  it('keeps trial_period_days=14 on a Pro checkout session', async () => {
     const app = createApp();
     const res = await request(app).post('/billing/checkout').send({ plan: 'pro' });
     expect(res.status).toBe(200);
     expect(mockCreateCheckoutSession).toHaveBeenCalledTimes(1);
     const params = mockCreateCheckoutSession.mock.calls[0][0];
     expect(params.line_items).toEqual([{ price: 'price_test_pro', quantity: 1 }]);
-    expect(params.subscription_data.trial_period_days).toBe(30);
+    expect(params.subscription_data.trial_period_days).toBe(14);
   });
 });
 
