@@ -1,3 +1,5 @@
+const fs = require('node:fs');
+const path = require('node:path');
 const multer = require('multer');
 const express = require('express');
 const {
@@ -25,6 +27,7 @@ const {
 const { configMiddleware, requireJwtAuth } = require('~/server/middleware');
 const { requirePro, requireLibraryCap } = require('@librechat/api');
 const { importHubConversation } = require('~/server/utils/import/hub');
+const { resolveSkyloomMediaPath } = require('~/server/services/skyloom');
 const db = require('~/models');
 
 const router = express.Router();
@@ -146,6 +149,81 @@ function handleTextUpload(req, res, next) {
     }
     next();
   });
+}
+
+/**
+ * A Skyloom clip stored on disk: streams the file with Range support (mirroring
+ * Skyloom's own serveMedia) so the Library reader can play it. The document
+ * must be the caller's own video, and the stored mediaPath must resolve inside
+ * the video directory — the file name and type are never taken from the request.
+ */
+const SKYLOOM_MEDIA_TYPES = {
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mov': 'video/quicktime',
+};
+
+async function getLibraryMedia(req, res) {
+  const userId = String(req.user._id || req.user.id);
+  let document;
+  try {
+    document = await db.getLibraryDocument(userId, req.params.id);
+  } catch {
+    document = null;
+  }
+  if (!document || document.kind !== 'video' || !document.source || !document.source.mediaPath) {
+    return res.status(404).json({
+      error: { message: 'Video not found', type: 'not_found', code: 'not_found' },
+    });
+  }
+  const filePath = resolveSkyloomMediaPath(userId, document.source.mediaPath);
+  if (!filePath) {
+    return res.status(404).json({
+      error: { message: 'Video not found', type: 'not_found', code: 'not_found' },
+    });
+  }
+  let size;
+  try {
+    size = (await fs.promises.stat(filePath)).size;
+  } catch {
+    return res.status(404).json({
+      error: { message: 'Video not found', type: 'not_found', code: 'not_found' },
+    });
+  }
+  const type =
+    SKYLOOM_MEDIA_TYPES[path.extname(filePath).toLowerCase()] || 'application/octet-stream';
+  let start = 0;
+  let end = size - 1;
+  let status = 200;
+  const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ''));
+  if (range && (range[1] || range[2])) {
+    if (range[1]) {
+      start = Number(range[1]);
+      if (range[2]) end = Math.min(end, Number(range[2]));
+    } else {
+      start = Math.max(0, size - Number(range[2]));
+    }
+    if (start > end || start >= size) {
+      res.writeHead(416, { 'content-range': `bytes */${size}` });
+      return res.end();
+    }
+    status = 206;
+  }
+  res.writeHead(status, {
+    'content-type': type,
+    'accept-ranges': 'bytes',
+    'content-length': String(end - start + 1),
+    'content-disposition': `inline; filename="${path.basename(filePath)}"`,
+    'x-content-type-options': 'nosniff',
+    'cache-control': 'private, max-age=3600',
+    ...(status === 206 ? { 'content-range': `bytes ${start}-${end}/${size}` } : {}),
+  });
+  if (req.method === 'HEAD') {
+    return res.end();
+  }
+  fs.createReadStream(filePath, { start, end })
+    .on('error', () => res.destroy())
+    .pipe(res);
 }
 
 router.post('/documents', ...save, requireLibraryCap, handlers.save);
@@ -285,6 +363,7 @@ router.get('/documents/:id/units/:index', ...browse, handlers.getUnit);
 router.put('/documents/:id/units/:index/text', ...browse, handlers.saveUnitText);
 router.get('/documents/:id/resources', ...browse, handlers.getResource);
 router.get('/documents/:id/source', ...browse, handlers.getSource);
+router.get('/documents/:id/media', ...browse, getLibraryMedia);
 router.delete('/documents/:id/source', ...browse, handlers.removeSource);
 router.put('/documents/:id/progress', ...browse, handlers.setProgress);
 

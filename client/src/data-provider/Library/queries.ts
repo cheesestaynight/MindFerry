@@ -280,17 +280,22 @@ export const useLibraryStatsQuery = (
 
 type RaindropStatusResponse = Awaited<ReturnType<typeof dataService.getRaindropStatus>>;
 type RaindropCollectionsResponse = Awaited<ReturnType<typeof dataService.getRaindropCollections>>;
+type SkyloomStatusResponse = Awaited<ReturnType<typeof dataService.getSkyloomStatus>>;
 
 /** Raindrop sync status: connected?, last sync, counts and the library cap. */
 export const useRaindropStatusQuery = (
   config?: UseQueryOptions<RaindropStatusResponse>,
 ): QueryObserverResult<RaindropStatusResponse> => {
   const queriesEnabled = useRecoilValue<boolean>(store.queriesEnabled);
-  return useQuery<RaindropStatusResponse>(["raindropStatus"], () => dataService.getRaindropStatus(), {
-    refetchOnWindowFocus: false,
-    enabled: queriesEnabled,
-    ...config,
-  });
+  return useQuery<RaindropStatusResponse>(
+    ['raindropStatus'],
+    () => dataService.getRaindropStatus(),
+    {
+      refetchOnWindowFocus: false,
+      enabled: queriesEnabled,
+      ...config,
+    },
+  );
 };
 
 /** The Raindrop collections, for choosing which ones to sync. */
@@ -300,7 +305,7 @@ export const useRaindropCollectionsQuery = (
 ): QueryObserverResult<RaindropCollectionsResponse> => {
   const queriesEnabled = useRecoilValue<boolean>(store.queriesEnabled);
   return useQuery<RaindropCollectionsResponse>(
-    ["raindropCollections"],
+    ['raindropCollections'],
     () => dataService.getRaindropCollections(),
     {
       refetchOnWindowFocus: false,
@@ -308,6 +313,18 @@ export const useRaindropCollectionsQuery = (
       ...config,
     },
   );
+};
+
+/** Skyloom sync status: connected?, last sync, counts and the library cap. */
+export const useSkyloomStatusQuery = (
+  config?: UseQueryOptions<SkyloomStatusResponse>,
+): QueryObserverResult<SkyloomStatusResponse> => {
+  const queriesEnabled = useRecoilValue<boolean>(store.queriesEnabled);
+  return useQuery<SkyloomStatusResponse>(['skyloomStatus'], () => dataService.getSkyloomStatus(), {
+    refetchOnWindowFocus: false,
+    enabled: queriesEnabled,
+    ...config,
+  });
 };
 /** The person's stored concierge briefs, newest first. */
 export const useLibraryBriefsQuery = (

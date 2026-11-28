@@ -46,12 +46,14 @@ jest.mock('~/data-provider', () => ({
   useBulkUpdateLibraryDocumentsMutation: () => ({ mutate: mockBulkUpdate, isLoading: false }),
   useBulkDeleteLibraryDocumentsMutation: () => ({ mutate: mockBulkRemove, isLoading: false }),
   // Rendered by LibraryView outside the document list; keep them inert so
-  // the subscription banner, the Raindrop button and the book tools stay
-  // hidden or idle in these tests.
+  // the subscription banner, the Raindrop button, the Skyloom button and the
+  // book tools stay hidden or idle in these tests.
   useGetBillingSubscription: () => ({ data: undefined }),
   useLibraryCountQuery: () => ({ data: undefined }),
   useRaindropStatusQuery: () => ({ data: undefined }),
   useSyncRaindropMutation: () => ({ mutate: () => {}, isLoading: false }),
+  useSkyloomStatusQuery: () => ({ data: undefined }),
+  useSyncSkyloomMutation: () => ({ mutate: () => {}, isLoading: false }),
   useExportLibraryHighlightsMutation: () => ({ mutate: () => {}, isLoading: false }),
   useAddLibraryBookMutation: () => ({ mutate: () => {}, isLoading: false }),
   useImportLibraryGoodreadsMutation: () => ({ mutate: () => {}, isLoading: false }),

@@ -1,8 +1,8 @@
 /** The reading library: saved articles, PDFs and EPUBs, their highlights, and reading position. */
 
 export type TLibraryLocation = 'inbox' | 'later' | 'archive' | 'feed';
-/** `manual` is a book read somewhere else and tracked here by hand; it has no text. */
-export type TLibraryKind = 'article' | 'pdf' | 'epub' | 'manual';
+/** `manual` is a book read somewhere else and tracked here by hand; it has no text. `video` is a Skyloom clip: its file lives on disk, played from the media route. */
+export type TLibraryKind = 'article' | 'pdf' | 'epub' | 'manual' | 'video';
 export type TLibraryReadingStatus = 'want' | 'reading' | 'finished' | 'dropped';
 export type TLibraryHighlightColor = 'yellow' | 'blue' | 'green' | 'red' | 'purple';
 

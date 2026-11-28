@@ -29,12 +29,13 @@ import {
   useUploadLibraryFileMutation,
 } from '~/data-provider';
 import { READING_STATUS_LABEL, READING_STATUSES } from './readingStatus';
+import { SubscriptionBanner } from '~/components/Pricing';
+import RaindropSyncButton from './RaindropSyncButton';
+import SkyloomSyncButton from './SkyloomSyncButton';
 import { NotificationSeverity } from '~/common';
 import { useShortcuts } from './useShortcuts';
 import { useDebounce } from '~/hooks/Input';
 import ExportButtons from './ExportButtons';
-import RaindropSyncButton from './RaindropSyncButton';
-import { SubscriptionBanner } from '~/components/Pricing';
 import { libraryErrorKey } from './errors';
 import PinnedViews from './PinnedViews';
 import BooksTools from './BooksTools';
@@ -79,6 +80,7 @@ const KIND_FILTERS = [
   { value: 'pdf', label: 'com_library_kind_pdf' },
   { value: 'epub', label: 'com_library_kind_epub' },
   { value: 'manual', label: 'com_library_kind_manual' },
+  { value: 'video', label: 'com_library_kind_video' },
 ] as const;
 
 const SORT_OPTIONS = [
@@ -128,6 +130,7 @@ function DocumentRow({
     document.kind === 'pdf' ? localize('com_library_kind_pdf') : undefined,
     document.kind === 'epub' ? localize('com_library_kind_epub') : undefined,
     document.kind === 'manual' ? localize('com_library_kind_manual_one') : undefined,
+    document.kind === 'video' ? localize('com_library_kind_video_one') : undefined,
     document.readingStatus ? localize(READING_STATUS_LABEL[document.readingStatus]) : undefined,
     document.siteName ?? document.byline,
     sizeOf(document, localize),
@@ -185,9 +188,9 @@ function DocumentRow({
         {document.truncated && (
           <p className="text-text-secondary text-xs">{localize('com_library_truncated')}</p>
         )}
-      {document.wordCount < MIN_ASK_WORD_COUNT && (
-        <p className="text-text-secondary text-xs">{localize('com_library_too_short_for_ask')}</p>
-      )}
+        {document.wordCount < MIN_ASK_WORD_COUNT && (
+          <p className="text-text-secondary text-xs">{localize('com_library_too_short_for_ask')}</p>
+        )}
       </div>
       <div className="flex shrink-0 items-center gap-1">
         {folders.length > 0 && (
@@ -600,9 +603,9 @@ export default function LibraryView() {
           <Button asChild variant="outline" size="sm" className="md:justify-start">
             <Link to="/library/ask">{localize('com_library_ask_library_link')}</Link>
           </Button>
-      <Button asChild variant="outline" size="sm" className="md:justify-start">
-        <Link to="/library/briefs">{localize('com_library_brief_link')}</Link>
-      </Button>
+          <Button asChild variant="outline" size="sm" className="md:justify-start">
+            <Link to="/library/briefs">{localize('com_library_brief_link')}</Link>
+          </Button>
           <Button asChild variant="outline" size="sm" className="md:justify-start">
             <Link to="/library/stats">{localize('com_library_stats_link')}</Link>
           </Button>
@@ -672,7 +675,8 @@ export default function LibraryView() {
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <ExportButtons />
-  <RaindropSyncButton />
+            <RaindropSyncButton />
+            <SkyloomSyncButton />
             {!query && (
               <select
                 value={sort}

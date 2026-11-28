@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { libraryMedia } from 'librechat-data-provider';
 import { ArrowLeft, ExternalLink, Highlighter, List, X } from 'lucide-react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Button, Spinner, OGDialog, OGDialogTemplate, useToastContext } from '@librechat/client';
@@ -248,7 +249,25 @@ export default function ReaderView() {
   const isOriginalLink = /^https?:\/\//i.test(document.normalizedUrl);
 
   let body: JSX.Element;
-  if (isPdf && pageView) {
+  if (document.kind === 'video') {
+    // A Skyloom clip: the file is streamed from the media route (Range support),
+    // and the idea + metadata text below it is what Ask cites.
+    const videoText = 'text' in document ? document.text : '';
+    body = (
+      <div className="flex flex-col items-center gap-4 p-4">
+        {/* Skyloom clips are AI-generated with no caption track; the idea +
+            metadata text below is the citable content. */}
+        {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+        <video
+          controls
+          preload="metadata"
+          src={libraryMedia(document.id)}
+          className="max-h-[70vh] w-full max-w-3xl rounded-md bg-black"
+        />
+        <p className="text-text-secondary max-w-3xl text-sm whitespace-pre-line">{videoText}</p>
+      </div>
+    );
+  } else if (isPdf && pageView) {
     const page = unitQuery.data?.unit.index === unitIndex ? unitQuery.data.unit : undefined;
     body = (
       <PdfPageView

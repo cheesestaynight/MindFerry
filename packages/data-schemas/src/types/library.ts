@@ -5,7 +5,7 @@
  */
 
 export type LibraryLocationValue = 'inbox' | 'later' | 'archive' | 'feed';
-export type LibraryKindValue = 'article' | 'pdf' | 'epub' | 'manual';
+export type LibraryKindValue = 'article' | 'pdf' | 'epub' | 'manual' | 'video';
 export type LibraryReadingStatusValue = 'want' | 'reading' | 'finished' | 'dropped';
 export type LibraryHighlightColorValue = 'yellow' | 'blue' | 'green' | 'red' | 'purple';
 
@@ -49,12 +49,14 @@ export interface LibraryDocumentInput {
   /** Only applied when the document is new; saving a page again never moves it out of the archive. */
   location?: LibraryLocationValue;
   source?: {
-    provider?: 'raindrop';
+    provider?: 'raindrop' | 'skyloom';
     externalId?: string;
     collectionId?: number;
     collection?: string;
     lastUpdate?: Date;
     highlights?: Array<{ text?: string; note?: string; color?: string; createdAt?: Date }>;
+    /** Skyloom only: path of the clip file under the video directory. */
+    mediaPath?: string;
   };
   /** Only applied when the document is new; a re-save never changes the tags the person has set. */
   tags?: string[];
@@ -93,12 +95,14 @@ export interface LibraryDocumentSummary {
   /** The original PDF is kept, so its pages can be shown as images. */
   hasSource: boolean;
   source?: {
-    provider?: 'raindrop';
+    provider?: 'raindrop' | 'skyloom';
     externalId?: string;
     collectionId?: number;
     collection?: string;
     lastUpdate?: Date;
     highlights?: Array<{ text?: string; note?: string; color?: string; createdAt?: Date }>;
+    /** Skyloom only: path of the clip file under the video directory. */
+    mediaPath?: string;
   };
   location: LibraryLocationValue;
   readingStatus?: LibraryReadingStatusValue;

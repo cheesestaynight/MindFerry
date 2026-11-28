@@ -16,6 +16,7 @@ describe('library routes wiring', () => {
     ['/documents/:id', 'delete'],
     ['/documents/:id/units/:index', 'get'],
     ['/documents/:id/resources', 'get'],
+    ['/documents/:id/media', 'get'],
     ['/feeds/preview', 'post'],
     ['/export', 'get'],
     ['/review', 'get'],

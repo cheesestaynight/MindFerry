@@ -720,10 +720,7 @@ type RaindropSyncPayload = { collectionIds?: number[]; firstSyncCap?: number };
 export const useSyncRaindropMutation = (
   options?: t.MutationOptions<RaindropSyncResponse, RaindropSyncPayload>,
 ): UseMutationResult<RaindropSyncResponse, unknown, RaindropSyncPayload, unknown> =>
-  useMutation(
-    (payload?: RaindropSyncPayload) => dataService.syncRaindropNow(payload),
-    options,
-  );
+  useMutation((payload?: RaindropSyncPayload) => dataService.syncRaindropNow(payload), options);
 
 /** Saves which Raindrop collections the sync covers. */
 export const useSetRaindropCollectionsMutation = (
@@ -745,5 +742,42 @@ export const useSetRaindropCollectionsMutation = (
 /** Disconnects Raindrop (synced library documents stay). */
 export const useDisconnectRaindropMutation = (
   options?: t.MutationOptions<Awaited<ReturnType<typeof dataService.disconnectRaindrop>>, void>,
-): UseMutationResult<Awaited<ReturnType<typeof dataService.disconnectRaindrop>>, unknown, void, unknown> =>
-  useMutation(() => dataService.disconnectRaindrop(), options);
+): UseMutationResult<
+  Awaited<ReturnType<typeof dataService.disconnectRaindrop>>,
+  unknown,
+  void,
+  unknown
+> => useMutation(() => dataService.disconnectRaindrop(), options);
+
+type SkyloomSyncResponse = Awaited<ReturnType<typeof dataService.syncSkyloomNow>>;
+type SkyloomSyncPayload = { firstSyncCap?: number };
+type SkyloomConnectPayload = { skyloomUrl: string; skyloomUser?: string; password: string };
+
+/** Starts a Skyloom sync for the person (runs in the background on the server). */
+export const useSyncSkyloomMutation = (
+  options?: t.MutationOptions<SkyloomSyncResponse, SkyloomSyncPayload>,
+): UseMutationResult<SkyloomSyncResponse, unknown, SkyloomSyncPayload, unknown> =>
+  useMutation((payload?: SkyloomSyncPayload) => dataService.syncSkyloomNow(payload), options);
+
+/** Saves the Skyloom server URL + web credentials (encrypted on the server). */
+export const useConnectSkyloomMutation = (
+  options?: t.MutationOptions<
+    Awaited<ReturnType<typeof dataService.connectSkyloom>>,
+    SkyloomConnectPayload
+  >,
+): UseMutationResult<
+  Awaited<ReturnType<typeof dataService.connectSkyloom>>,
+  unknown,
+  SkyloomConnectPayload,
+  unknown
+> => useMutation((payload: SkyloomConnectPayload) => dataService.connectSkyloom(payload), options);
+
+/** Disconnects Skyloom (synced library documents stay). */
+export const useDisconnectSkyloomMutation = (
+  options?: t.MutationOptions<Awaited<ReturnType<typeof dataService.disconnectSkyloom>>, void>,
+): UseMutationResult<
+  Awaited<ReturnType<typeof dataService.disconnectSkyloom>>,
+  unknown,
+  void,
+  unknown
+> => useMutation(() => dataService.disconnectSkyloom(), options);

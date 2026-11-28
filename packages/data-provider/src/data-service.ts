@@ -382,6 +382,49 @@ export function disconnectRaindrop(): Promise<{ disconnected: boolean; deleted?:
   return request.post(endpoints.raindropDisconnect(), {});
 }
 
+export interface SkyloomStatus {
+  connected: boolean;
+  configured: boolean;
+  skyloomUrl?: string;
+  lastSyncAt: string | null;
+  lastSyncStatus: string;
+  lastSyncCounts: {
+    imported?: number;
+    updated?: number;
+    skipped?: number;
+    errors?: number;
+    capReached?: boolean;
+    firstSyncCapReached?: boolean;
+  };
+  libraryCount: number;
+  libraryCap: number;
+  isPro: boolean;
+  freeCapMessage?: string;
+  authInvalid?: boolean;
+}
+
+export function getSkyloomStatus(): Promise<SkyloomStatus> {
+  return request.get(endpoints.skyloomStatus());
+}
+
+export function connectSkyloom(payload: {
+  skyloomUrl: string;
+  skyloomUser?: string;
+  password: string;
+}): Promise<{ connected: boolean; skyloomUrl: string; skyloomUser: string }> {
+  return request.post(endpoints.skyloomConnect(), payload);
+}
+
+export function syncSkyloomNow(payload?: {
+  firstSyncCap?: number;
+}): Promise<{ status: string; message: string }> {
+  return request.post(endpoints.skyloomSyncNow(), payload ?? {});
+}
+
+export function disconnectSkyloom(): Promise<{ disconnected: boolean; deleted?: boolean }> {
+  return request.post(endpoints.skyloomDisconnect(), {});
+}
+
 export const updateTokenCount = (text: string) => {
   return request.post(endpoints.tokenizer(), { arg: text });
 };
@@ -1353,7 +1396,6 @@ export function startLibraryAsk(request_: t.TLibraryAskRequest): Promise<t.TLibr
 export function getLibraryCount(): Promise<t.TLibraryCount> {
   return request.get(endpoints.libraryCount());
 }
-
 
 export function createLibraryBrief(
   request_: t.TLibraryBriefRequest,

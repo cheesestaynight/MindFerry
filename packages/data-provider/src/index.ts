@@ -82,6 +82,7 @@ export {
   buildLoginRedirectUrl,
   contextHubMcpEndpoint,
   librarySharedResource,
+  libraryMedia,
 } from './api-endpoints';
 export { default as request } from './request';
 export { dataService };
