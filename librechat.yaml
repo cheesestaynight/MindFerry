@@ -21,6 +21,13 @@ contextHub:
   library:
     enabled: true
     keepPdfOriginals: true
+    # Concierge briefs: on-demand cited briefs over saved documents. Off unless enabled.
+    brief:
+      enabled: true
+      maxSources: 10
+      maxWords: 1000
+      maxQuoteWords: 40
+      costCapUsd: 0.05
     # Public links to documents: anyone with the link can read the text. See docs/library.md.
     sharing:
       enabled: true
@@ -35,7 +42,25 @@ mcpDirectory:
 
 # FreeLLMAPI: a self-hosted proxy that aggregates free tiers from 20+ LLM
 # providers behind one OpenAI-compatible endpoint. See docs/freellmapi.md.
+# Memory (user memories) — enabled 2026-11-25 (Vincent delegated to Kem).
+# Saved memories are injected into agent runs only; regular Anthropic/FreeLLMAPI
+# chats do not consume memories (agents-only injection in the code).
+# No dedicated memory agent is configured, so there is no automatic extraction
+# of memories from conversations: the agent saves a memory only when the user
+# explicitly asks ("remember this"). The memory capability above enables the
+# set_memory / delete_memory tools for agents that opt in via tools: ['memory'].
+memory:
+  personalize: true
+  tokenLimit: 20000
+  charLimit: 10000
+
 endpoints:
+  agents:
+    capabilities:
+      - 'memory'
+    toolApproval:
+      enabled: true
+      mode: default
   custom:
     - name: 'FreeLLMAPI'
       apiKey: '${FREELLMAPI_KEY}'
@@ -73,3 +98,65 @@ webSearch:
       - bing
       - qwant
       - brave
+# Agent bridge: this VPS only.
+agentBridge:
+  enabled: true
+  approvals:
+    enabled: true
+  roles:
+    enabled: true
+    fileRolesEnabled: true
+  tasksDir: /home/deploy/tasks
+  statusStaleSeconds: 300
+  dashboards:
+    - name: Hermes
+      url: http://localhost:9119
+    - name: OpenClaw
+      url: http://localhost:18789
+  tunnelCommand: ssh -L 18789:localhost:18789 -L 9119:localhost:9119 deploy@187.124.141.236
+
+# Hide the stock Agent Marketplace (this VPS only). Undo: set use: true, restart.
+interface:
+  marketplace:
+    use: false
+
+# Balance (token-credit meter) - the AI usage meter for billing.
+# Per-plan monthly allowances (Free 500,000; Pro/Founding 5,000,000 tokenCredits)
+# are granted by the Stripe webhook / admin grant, so there is no automatic
+# refill here.
+balance:
+  enabled: true
+  startBalance: 500000
+  autoRefillEnabled: false
+
+# Raindrop MCP server - MindFerry x Raindrop, added 2026-11-18, build only.
+# Pre-registered confidential OAuth client. Credentials from RAINDROP_MCP_CLIENT_ID and RAINDROP_MCP_CLIENT_SECRET via mf-env.py.
+# OAuth endpoints pinned from Raindrop live metadata at api.raindrop.io/.well-known/oauth-authorization-server, checked 2026-11-19.
+# authorization_endpoint is .../v2/oauth/authorize, token_endpoint is .../v2/oauth/access_token.
+# NOTE: the /oauth/ paths without /v2/ return 404 - do not use them.
+# token auth methods supported: client_secret_post, none.
+# Redirect URI is LibreChat default for this server name:
+# https://mindferry.boetha.com/api/mcp/raindrop/oauth/callback
+mcpServers:
+  raindrop:
+    type: streamable-http
+    url: https://api.raindrop.io/rest/v2/ai/mcp
+    startup: false
+    requiresOAuth: true
+    oauth:
+      client_id: '{{RAINDROP_MCP_CLIENT_ID}}'
+      client_secret: '{{RAINDROP_MCP_CLIENT_SECRET}}'
+      authorization_url: https://api.raindrop.io/v2/oauth/authorize
+      token_url: https://api.raindrop.io/v2/oauth/access_token
+      scope: read write
+      # LibreChat enum: default_post sends client_secret_post at token exchange.
+      token_exchange_method: default_post
+
+# Unified Context API (L3 v1) - VPS only.
+context:
+  enabled: true
+  storeId: vps-prod
+  rateLimitPerMinute: 60
+  maxLimit: 20
+  snippetChars: 300
+  maxBodyChars: 20000

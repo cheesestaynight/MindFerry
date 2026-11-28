@@ -54,6 +54,11 @@ const loadLibraryView = () =>
     Component: m.LibraryListRoute,
   }));
 
+const loadPricingView = () =>
+  importWithRecovery(() => import('~/components/Pricing')).then((m) => ({
+    Component: m.PricingRoute,
+  }));
+
 const loadLibraryReview = () =>
   importWithRecovery(() => import('~/components/Library')).then((m) => ({
     Component: m.LibraryReviewRoute,
@@ -63,9 +68,19 @@ const loadLibraryStats = () =>
   importWithRecovery(() => import('~/components/Library')).then((m) => ({
     Component: m.LibraryStatsRoute,
   }));
+const loadBridgeView = () =>
+  importWithRecovery(() => import('~/components/Bridge')).then((m) => ({
+    Component: m.BridgeRoute,
+  }));
+
 const loadLibraryAsk = () =>
   importWithRecovery(() => import('~/components/Library')).then((m) => ({
     Component: m.LibraryAskRoute,
+  }));
+
+const loadLibraryBrief = () =>
+  importWithRecovery(() => import('~/components/Library')).then((m) => ({
+    Component: m.LibraryBriefRoute,
   }));
 
 const loadLibraryReader = () =>
@@ -216,6 +231,10 @@ export const router = createBrowserRouter(
                   lazy: loadSkillsView,
                 },
                 {
+                  path: 'bridge',
+                  lazy: loadBridgeView,
+                },
+                {
                   path: 'library',
                   lazy: loadLibraryView,
                 },
@@ -231,10 +250,18 @@ export const router = createBrowserRouter(
                   path: 'library/stats',
                   lazy: loadLibraryStats,
                 },
+  {
+    path: 'library/briefs',
+    lazy: loadLibraryBrief,
+  },
                 {
                   path: 'library/:id',
                   lazy: loadLibraryReader,
                 },
+{
+  path: 'pricing',
+    lazy: loadPricingView,
+},
                 {
                   path: 'projects',
                   lazy: loadProjectsView,

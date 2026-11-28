@@ -232,6 +232,39 @@ MindFerry's built-in Web Search feature can run against a self-hosted, keyless
 [SearXNG](https://docs.searxng.org) instance instead of a paid third-party search
 API. See [docs/searxng.md](searxng.md) for the Docker Compose setup.
 
+## Context API (read-only, for the CEO)
+
+The Context API (`/api/context/v1`) exposes notes, threads and library items to a
+read-only bearer token (`mfctx_...`, SHA-256 hash stored in `context_tokens`).
+It is GET-only: any other method returns 405 `read_only`. Every response carries
+`X-MindFerry-Store` and `X-Request-Id`. Items outside the token scope return 404
+`not_found` (never 403). See `packages/api/src/context/` for the implementation
+and `packages/api/src/context/context.spec.ts` for the acceptance tests.
+
+Endpoints: `GET /v1/status`, `GET /v1/projects`, `GET /v1/search`,
+`GET /v1/items/{id}`, `GET /v1/items/{id}/backlinks`.
+
+### Library items (v1.1)
+
+Library items have no `[Project]` title; they are assigned project `library`.
+
+| Kind | Source | Trust | Stored as |
+| --- | --- | --- | --- |
+| `document` | Library document | `external` | `librarydocuments` (`text`/`excerpt`, plus `note` and `summary`) |
+| `highlight` | The person's own highlight | `human_confirmed` | `libraryhighlights` (text in `anchor.exact`, optional own `note`) |
+| `note` | The person's own note on a document | `human_confirmed` | `librarydocuments.note`; served as `{documentId}:note` |
+
+### Trust: human_confirmed by origin
+
+Since v1.1, `human_confirmed` means "the person marked it himself": a library
+highlight and a personal note on a library document are `human_confirmed` by
+origin, with no marker line needed. This replaces the earlier line-based
+convention as the `human_confirmed` source. The old rule is kept for hub notes
+only, for backward compatibility: a hub note containing a
+`Status: human-confirmed` line is still classified `human_confirmed`.
+Library documents themselves are `external`; customer content (LobbyOne) is
+never in scope by default.
+
 ## What's not built yet
 
 - **Perplexity**: Perplexity has no bulk conversation export, so there's no file format to
