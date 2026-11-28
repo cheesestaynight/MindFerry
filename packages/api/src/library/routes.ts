@@ -3,7 +3,7 @@ import { rateLimit } from 'express-rate-limit';
 import { logger, runAsSystem } from '@librechat/data-schemas';
 import type {
   LibraryDocumentRecord,
-  LibraryHighlightRecord,
+  LibraryHighlightRecord, LibraryBriefRecord,
   LibraryShareRecord,
   LibraryShareTarget,
 } from '@librechat/data-schemas';
@@ -19,12 +19,14 @@ import {
   WorkerUnavailableError,
 } from './worker/errors';
 import { createHighlightSchema, KINDS, LOCATIONS, READING_STATUSES, SORTS } from './types';
-import { getLibrarySharing, getLibrarySummaryModel, isLibraryEnabled } from './config';
+import { getLibraryBrief, getLibraryCostCaps, getLibrarySharing, getLibrarySummaryModel, isLibraryEnabled } from './config';
 import { FetchError, TooLargeError, UnsafeUrlError } from './net/safeFetch';
 import { ASK_MODES, convertLibraryAskToChat, needsTopic } from './ask';
 import { isConversationImportError } from '../conversations/import';
 import { isContentFilterError } from '../middleware/contentFilter';
 import { buildSummaryPrompt, cleanSummary } from './summarize';
+import { buildBrief, resolveBriefLanguage } from './brief';
+import type { BriefSourceInput } from './brief';
 import { PdfEncryptedError, PdfError } from './pdf/parsePdf';
 import { EpubDrmError, EpubError } from './epub/parseEpub';
 import { GoodreadsFormatError } from './import/goodreads';
@@ -37,6 +39,7 @@ import { NotReadableError } from './ingest/extract';
 import { FeedParseError } from './feed/parseFeed';
 import { MAX_OCR_PAGE_CHARS } from './service';
 import { LibraryModelError } from './llm';
+import { checkLlmCostCaps, markLibraryAskConversation } from './costCaps';
 
 /**
  * HTTP surface of the reading library, for MindFerry's own UI. Every handler is gated by
@@ -94,6 +97,29 @@ export const librarySummaryLimiter: RequestHandler = rateLimit({
  * A newsletter address is a secret in a URL that anyone can try, so every guess is limited by where it
  * comes from, the only thing known before the secret has been checked.
  */
+const BRIEF_PER_USER_PER_DAY = 10;
+
+/**
+ * Briefs are always paid for by the deployment (Haiku, pinned), so each person gets a fixed daily
+ * allowance. The count is kept in this process, so it is per replica and starts over on a restart.
+ */
+export const libraryBriefLimiter: RequestHandler = rateLimit({
+  windowMs: DAY_MS,
+  limit: BRIEF_PER_USER_PER_DAY,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => contextHubRateLimitKey(req as ServerRequest),
+  handler: (_req, res) => {
+    res.status(429).json({
+      error: {
+        message: 'Daily limit of briefs reached',
+        type: 'rate_limit',
+        code: 'brief_limit',
+      },
+    });
+  },
+});
+
 export const libraryInboxLimiter: RequestHandler = rateLimit({
   windowMs: LIBRARY_RATE_WINDOW_MS,
   max: 60,
@@ -217,6 +243,35 @@ const summaryBodySchema = z.object({
   endpoint: z.string().regex(NAME_PATTERN).optional(),
   model: z.string().regex(NAME_PATTERN).optional(),
 });
+
+const briefBodySchema = z.object({
+  documentIds: z.array(z.string().min(1)).min(1).max(12),
+  question: z.string().trim().min(1).max(2000),
+  language: z.enum(['vi', 'en']).optional(),
+});
+
+/** The stored brief, shaped for the client. Dates travel as ISO strings. */
+function toBriefResponse(record: LibraryBriefRecord) {
+  return {
+    id: record.id,
+    question: record.question,
+    language: record.language,
+    documentIds: record.documentIds,
+    status: record.status,
+    markdown: record.markdown,
+    html: record.html,
+    wordCount: record.wordCount,
+    sourcesUsed: record.sourcesUsed,
+    costUsd: record.costUsd,
+    inputTokens: record.inputTokens,
+    outputTokens: record.outputTokens,
+    error: record.error,
+    createdAt:
+      record.createdAt instanceof Date ? record.createdAt.toISOString() : record.createdAt,
+    updatedAt:
+      record.updatedAt instanceof Date ? record.updatedAt.toISOString() : record.updatedAt,
+  };
+}
 
 const askBodySchema = z.object({
   mode: z.enum(ASK_MODES),
@@ -379,6 +434,9 @@ export interface LibraryHandlers {
   reviewHighlight: Handler;
   chat: Handler;
   summarize: Handler;
+  brief: Handler;
+  listBriefs: Handler;
+  getBrief: Handler;
   ask: Handler;
   count: Handler;
   addBook: Handler;
@@ -956,6 +1014,21 @@ export function createLibraryHandlers({
     const service = serviceFor(req);
     const body = chatBodySchema.safeParse(req.body ?? {});
     if (!body.success) return fail(res, 400, 'invalid_request', 'Invalid request');
+  // B2 (cost caps): turn away a new Ask or document chat that would breach
+  // the per-user daily USD cap or the deployment-wide total USD cap.
+  const costCaps = getLibraryCostCaps(req.config);
+  const costCheck = await checkLlmCostCaps(userId, costCaps);
+  if (!costCheck.allowed) {
+    return fail(
+      res,
+      429,
+      'quota_exceeded',
+      costCheck.scope === 'deployment'
+        ? 'The workspace AI cost limit has been reached'
+        : 'Your daily AI cost limit has been reached',
+    );
+  }
+
     try {
       const found = await service.chatSource(userId, param(req, 'id'), {
         unitIndex: body.data.unitIndex,
@@ -1011,6 +1084,7 @@ export function createLibraryHandlers({
       const raw = await generateText(req, {
         endpoint: target.endpoint,
         model: target.model,
+      feature: 'summary',
         chargeUser: server === undefined,
         prompt: buildSummaryPrompt({
           title: found.document.title,
@@ -1023,7 +1097,7 @@ export function createLibraryHandlers({
       res.status(200).json({ summary });
     } catch (error) {
       if (error instanceof LibraryModelError) {
-        const status = { insufficient_balance: 402, model_unavailable: 422, empty_completion: 502 }[
+        const status = { insufficient_balance: 402, model_unavailable: 422, empty_completion: 502, quota_exceeded: 429 }[
           error.code
         ];
         return fail(res, status, error.code, error.message);
@@ -1034,6 +1108,101 @@ export function createLibraryHandlers({
   };
 
   /** "Ask your library": opens a new chat that starts from a few documents picked for what is asked. */
+  const brief: Handler = async (req, res) => {
+    const userId = gate(req, res);
+    if (!userId) return;
+    if (!generateText) return fail(res, 404, 'not_found', 'Briefs are not available');
+    const briefConfig = getLibraryBrief(req.config);
+    if (!briefConfig.enabled) {
+      return fail(res, 404, 'not_found', 'Briefs are not available');
+    }
+    const service = serviceFor(req);
+    const body = briefBodySchema.safeParse(req.body ?? {});
+    if (!body.success) return fail(res, 400, 'invalid_request', 'Invalid request');
+    const { documentIds, question } = body.data;
+    const language = resolveBriefLanguage(body.data.language, question);
+    const sources: BriefSourceInput[] = [];
+    for (const id of documentIds) {
+      const source = await service.getBriefSource(userId, id);
+      if (source) sources.push(source);
+    }
+    if (sources.length === 0) {
+      return fail(res, 404, 'not_found', 'None of the given documents were found');
+    }
+    let record: LibraryBriefRecord;
+    try {
+      record = await service.createBrief({ userId, question, language, documentIds });
+    } catch (error) {
+      logger.error('[library] Could not start a brief:', error);
+      return fail(res, 502, 'model_failed', 'The brief could not be started');
+    }
+    try {
+      const result = await buildBrief({
+        question,
+        sources,
+        generateText,
+        req,
+        userId,
+        costCapUsd: briefConfig.costCapUsd,
+        maxSources: briefConfig.maxSources,
+        maxWords: briefConfig.maxWords,
+        maxQuoteWords: briefConfig.maxQuoteWords,
+        language,
+        costCaps: getLibraryCostCaps(req.config),
+      });
+      const updated = await service.updateBrief(userId, record.id, {
+        status: 'ready',
+        markdown: result.markdown,
+        html: result.html,
+        wordCount: result.bodyWordCount,
+        sourcesUsed: result.sourcesUsed,
+        costUsd: result.cost.costUsd,
+        inputTokens: result.cost.inputTokens,
+        outputTokens: result.cost.outputTokens,
+      });
+      res.status(200).json({ brief: toBriefResponse(updated ?? record) });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'The model could not write a brief';
+      await service
+        .updateBrief(userId, record.id, { status: 'failed', error: message })
+        .catch(() => undefined);
+      if (error instanceof LibraryModelError) {
+        const status = {
+          insufficient_balance: 402,
+          model_unavailable: 422,
+          empty_completion: 502,
+          quota_exceeded: 429,
+        }[error.code];
+        return fail(res, status, error.code, error.message);
+      }
+      logger.error('[library] Could not write a brief:', error);
+      return fail(res, 502, 'model_failed', 'The model could not write a brief');
+    }
+  };
+
+  const listBriefs: Handler = async (req, res) => {
+    const userId = gate(req, res);
+    if (!userId) return;
+    if (!getLibraryBrief(req.config).enabled) {
+      return fail(res, 404, 'not_found', 'Briefs are not available');
+    }
+    const service = serviceFor(req);
+    const briefs = await service.listBriefs(userId);
+    res.status(200).json({ briefs: briefs.map((brief) => toBriefResponse(brief)) });
+  };
+
+  const getBrief: Handler = async (req, res) => {
+    const userId = gate(req, res);
+    if (!userId) return;
+    if (!getLibraryBrief(req.config).enabled) {
+      return fail(res, 404, 'not_found', 'Briefs are not available');
+    }
+    const service = serviceFor(req);
+    const brief = await service.getBrief(userId, param(req, 'id'));
+    if (!brief) return fail(res, 404, 'not_found', 'Brief not found');
+    res.status(200).json({ brief: toBriefResponse(brief) });
+  };
+
   const ask: Handler = async (req, res) => {
     const userId = gate(req, res);
     if (!userId) return;
@@ -1044,6 +1213,21 @@ export function createLibraryHandlers({
     if (needsTopic(body.data.mode) && !body.data.topic) {
       return fail(res, 400, 'topic_required', 'This needs a subject to look for');
     }
+  // B2 (cost caps): turn away a new Ask or document chat that would breach
+  // the per-user daily USD cap or the deployment-wide total USD cap.
+  const costCaps = getLibraryCostCaps(req.config);
+  const costCheck = await checkLlmCostCaps(userId, costCaps);
+  if (!costCheck.allowed) {
+    return fail(
+      res,
+      429,
+      'quota_exceeded',
+      costCheck.scope === 'deployment'
+        ? 'The workspace AI cost limit has been reached'
+        : 'Your daily AI cost limit has been reached',
+    );
+  }
+
     try {
       const found = await service.askSource(userId, {
         mode: body.data.mode,
@@ -1064,6 +1248,10 @@ export function createLibraryHandlers({
         payload,
         req,
       });
+      // B2 (cost caps): tag the conversation so completions in it are recognised
+      // as Ask usage and count toward the caps. The importer assigns new ids, so
+      // the library-ask-* message ids do not survive the import.
+      await markLibraryAskConversation(conversationId);
       res.status(201).json({ conversationId });
     } catch (error) {
       if (isContentFilterError(error) || isConversationImportError(error)) {
@@ -1382,6 +1570,9 @@ export function createLibraryHandlers({
     reviewHighlight,
     chat,
     summarize,
+  brief,
+  listBriefs,
+  getBrief,
     addBook,
     importGoodreads,
     importKindle,

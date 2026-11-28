@@ -2,7 +2,13 @@ import type { Response } from 'express';
 import type { ServerRequest } from '../../types/http';
 import type { LibraryChatImporter } from '../routes';
 import { createFakeLibraryMethods } from './helpers/fakeLibraryMethods';
-import { convertLibraryAskToChat, needsTopic } from '../ask';
+import {
+  ASK_DEFAULT_ENDPOINT,
+  ASK_DEFAULT_MODEL,
+  convertLibraryAskToChat,
+  needsTopic,
+  resolveAskTarget,
+} from '../ask';
 import { createLibraryService } from '../service';
 import { createLibraryHandlers } from '../routes';
 
@@ -216,5 +222,72 @@ describe('convertLibraryAskToChat', () => {
     expect(text).toContain('(no preview of the text)');
     expect(payload.messages[1].isCreatedByUser).toBe(false);
     expect(payload.messages[1].parentMessageId).toBe(payload.messages[0].messageId);
+  });
+});
+
+describe('resolveAskTarget', () => {
+  it('pins a missing model to the default model', () => {
+    expect(resolveAskTarget({})).toEqual({
+      endpoint: ASK_DEFAULT_ENDPOINT,
+      model: ASK_DEFAULT_MODEL,
+    });
+  });
+
+  it('pins an "auto" model to the default model', () => {
+    expect(resolveAskTarget({ endpoint: 'FreeLLMAPI', model: 'auto' })).toEqual({
+      endpoint: ASK_DEFAULT_ENDPOINT,
+      model: ASK_DEFAULT_MODEL,
+    });
+  });
+
+  it('keeps a model the caller names', () => {
+    expect(resolveAskTarget({ endpoint: 'FreeLLMAPI', model: 'gemini-2.5-flash' })).toEqual({
+      endpoint: 'FreeLLMAPI',
+      model: 'gemini-2.5-flash',
+    });
+  });
+});
+
+describe('convertLibraryAskToChat - pinned Ask default', () => {
+  const doc = (id: string) =>
+    ({
+      id,
+      title: `Doc ${id}`,
+      kind: 'article',
+      readingMinutes: 3,
+      tags: [],
+    }) as never;
+  const source = {
+    mode: 'catchup' as const,
+    entries: [
+      { document: doc('1'), text: 'Opening.', truncated: false, highlights: [] },
+    ],
+  };
+
+  it('pins a missing target to the default model', () => {
+    const payload = convertLibraryAskToChat(source);
+    expect(payload.endpoint).toBe(ASK_DEFAULT_ENDPOINT);
+    expect(payload.options).toEqual({ model: ASK_DEFAULT_MODEL });
+    expect(payload.messages[1].model).toBe(ASK_DEFAULT_MODEL);
+  });
+
+  it('pins an "auto" target to the default model', () => {
+    const payload = convertLibraryAskToChat(source, {
+      endpoint: 'FreeLLMAPI',
+      model: 'auto',
+    });
+    expect(payload.endpoint).toBe(ASK_DEFAULT_ENDPOINT);
+    expect(payload.options).toEqual({ model: ASK_DEFAULT_MODEL });
+    expect(payload.messages[1].model).toBe(ASK_DEFAULT_MODEL);
+  });
+
+  it('keeps a model the caller names', () => {
+    const payload = convertLibraryAskToChat(source, {
+      endpoint: 'FreeLLMAPI',
+      model: 'gemini-2.5-flash',
+    });
+    expect(payload.endpoint).toBe('FreeLLMAPI');
+    expect(payload.options).toEqual({ model: 'gemini-2.5-flash' });
+    expect(payload.messages[1].model).toBe('gemini-2.5-flash');
   });
 });

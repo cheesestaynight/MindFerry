@@ -241,6 +241,16 @@ export function deleteSharedLink(shareId: string): Promise<m.TDeleteSharedLinkRe
   return request.delete(endpoints.shareMessages(shareId));
 }
 
+/** B5: explicitly enable public access for a shared link (requires { confirm: true }). */
+export function enablePublicSharedLink(shareId: string): Promise<t.TPublicSharedLinkResponse> {
+  return request.post(endpoints.sharedLinkPublic(shareId), { confirm: true });
+}
+
+/** B5: disable public access for a shared link. */
+export function disablePublicSharedLink(shareId: string): Promise<t.TPublicSharedLinkResponse> {
+  return request.delete(endpoints.sharedLinkPublic(shareId));
+}
+
 export function updateUserKey(payload: t.TUpdateUserKeyRequest) {
   const { value } = payload;
   if (!value) {
@@ -296,6 +306,80 @@ export function updateUserPreferences(
 
 export function getUserBalance(): Promise<t.TBalanceResponse> {
   return request.get(endpoints.balance());
+}
+
+export function getBillingPlans(): Promise<t.TBillingPlansResponse> {
+  return request.get(endpoints.billingPlans());
+}
+
+export function getBillingSubscription(): Promise<t.TBillingSubscriptionResponse> {
+  return request.get(endpoints.billingSubscription());
+}
+
+export function createBillingCheckout(
+  payload: t.TBillingCheckoutRequest,
+): Promise<t.TBillingCheckoutResponse> {
+  return request.post(endpoints.billingCheckout(), payload);
+}
+
+export function createBillingPortal(): Promise<t.TBillingPortalResponse> {
+  return request.post(endpoints.billingPortal());
+}
+export interface RaindropStatus {
+  connected: boolean;
+  configured: boolean;
+  collectionIds: number[];
+  lastSyncAt: string | null;
+  lastSyncStatus: string;
+  lastSyncCounts: {
+    imported?: number;
+    updated?: number;
+    skipped?: number;
+    errors?: number;
+    capReached?: boolean;
+    firstSyncCapReached?: boolean;
+  };
+  libraryCount: number;
+  libraryCap: number;
+  isPro: boolean;
+  freeCapMessage?: string;
+  tokenInvalid?: boolean;
+}
+
+export interface RaindropCollection {
+  id: number;
+  title: string;
+  count: number;
+  parentId?: number | null;
+}
+
+export function getRaindropConnect(): Promise<{ authorizeUrl: string }> {
+  return request.get(endpoints.raindropConnect());
+}
+
+export function getRaindropStatus(): Promise<RaindropStatus> {
+  return request.get(endpoints.raindropStatus());
+}
+
+export function syncRaindropNow(payload?: {
+  collectionIds?: number[];
+  firstSyncCap?: number;
+}): Promise<{ status: string; message: string }> {
+  return request.post(endpoints.raindropSyncNow(), payload ?? {});
+}
+
+export function getRaindropCollections(): Promise<{ items: RaindropCollection[] }> {
+  return request.get(endpoints.raindropCollections());
+}
+
+export function setRaindropCollections(
+  collectionIds: number[],
+): Promise<{ collectionIds: number[] }> {
+  return request.post(endpoints.raindropCollections(), { collectionIds });
+}
+
+export function disconnectRaindrop(): Promise<{ disconnected: boolean; deleted?: boolean }> {
+  return request.post(endpoints.raindropDisconnect(), {});
 }
 
 export const updateTokenCount = (text: string) => {
@@ -1152,6 +1236,64 @@ export function getLibraryStats(
   return request.get(endpoints.libraryStats(days, offsetMinutes));
 }
 
+export function getBridgeOverview(): Promise<t.TBridgeOverview> {
+  return request.get(endpoints.bridgeOverview());
+}
+
+export function getBridgeResult(id: string): Promise<t.TBridgeResult> {
+  return request.get(endpoints.bridgeResult(id));
+}
+
+export function createBridgeTask(body: t.TBridgeCreateRequest): Promise<t.TBridgeCreateResponse> {
+  return request.post(endpoints.bridgeTasks(), body);
+}
+
+export function getBridgeRoles(): Promise<t.TBridgeRolesOverview> {
+  return request.get(endpoints.bridgeRoles());
+}
+
+export function createBridgeRole(body: t.TBridgeRoleInput): Promise<t.TBridgeRole> {
+  return request.post(endpoints.bridgeRoles(), body);
+}
+
+export function updateBridgeRole(id: string, body: t.TBridgeRolePatch): Promise<t.TBridgeRole> {
+  return request.patch(endpoints.bridgeRole(id), body);
+}
+
+export function deleteBridgeRole(id: string): Promise<void> {
+  return request.delete(endpoints.bridgeRole(id));
+}
+
+export function getBridgeApprovals(): Promise<t.TBridgeApprovalsOverview> {
+  return request.get(endpoints.bridgeApprovals());
+}
+
+export function createBridgeProposal(body: t.TBridgeProposalInput): Promise<t.TBridgeProposal> {
+  return request.post(endpoints.bridgeApprovals(), body);
+}
+
+export function decideBridgeProposal(
+  id: string,
+  body: t.TBridgeDecision,
+): Promise<t.TBridgeDecideResponse> {
+  return request.post(endpoints.bridgeApprovalDecide(id), body);
+}
+
+export function importBridgeFollowUps(taskId: string): Promise<t.TBridgeImportResponse> {
+  return request.post(endpoints.bridgeTaskProposals(taskId), {});
+}
+
+export function getBridgeAudit(proposalId?: string): Promise<{ lines: t.TBridgeAuditLine[] }> {
+  return request.get(endpoints.bridgeAudit(proposalId));
+}
+
+export function assignBridgeRole(
+  id: string,
+  body: t.TBridgeAssignRequest,
+): Promise<t.TBridgeAssignResponse> {
+  return request.post(endpoints.bridgeRoleAssign(id), body);
+}
+
 export function getLibraryShare(id: string): Promise<t.TLibraryShareResponse> {
   return request.get(endpoints.libraryDocumentShare(id));
 }
@@ -1210,6 +1352,21 @@ export function startLibraryAsk(request_: t.TLibraryAskRequest): Promise<t.TLibr
 
 export function getLibraryCount(): Promise<t.TLibraryCount> {
   return request.get(endpoints.libraryCount());
+}
+
+
+export function createLibraryBrief(
+  request_: t.TLibraryBriefRequest,
+): Promise<t.TLibraryBriefResponse> {
+  return request.post(endpoints.libraryBriefs(), request_);
+}
+
+export function getLibraryBriefs(): Promise<t.TLibraryBriefListResponse> {
+  return request.get(endpoints.libraryBriefs());
+}
+
+export function getLibraryBrief(id: string): Promise<t.TLibraryBriefResponse> {
+  return request.get(endpoints.libraryBrief(id));
 }
 
 export function getLibraryDailyReview(

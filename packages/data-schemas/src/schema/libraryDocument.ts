@@ -62,6 +62,14 @@ export interface ILibraryDocument extends Document {
   thumbnailPath?: string;
   /** The original PDF file is stored (`LibrarySource`), so a page can be shown as the page itself. */
   hasSource?: boolean;
+  source?: {
+    provider?: 'raindrop';
+    externalId?: string;
+    collectionId?: number;
+    collection?: string;
+    lastUpdate?: Date;
+    highlights?: Array<{ text?: string; note?: string; color?: string; createdAt?: Date }>;
+  };
   location: LibraryLocation;
   /** Where the person is with it, like a Goodreads shelf. Unset until they say, or start reading it. */
   readingStatus?: LibraryReadingStatus;
@@ -120,6 +128,21 @@ const libraryDocumentSchema: Schema<ILibraryDocument> = new Schema(
     needsOcr: { type: Boolean },
     truncated: { type: Boolean },
     hasSource: { type: Boolean },
+  source: {
+    provider: { type: String, enum: ['raindrop'] },
+    externalId: { type: String },
+    collectionId: { type: Number },
+    collection: { type: String },
+    lastUpdate: { type: Date },
+    highlights: [
+      {
+        text: { type: String },
+        note: { type: String },
+        color: { type: String },
+        createdAt: { type: Date },
+      },
+    ],
+  },
     location: { type: String, enum: LIBRARY_LOCATIONS, required: true, default: 'inbox' },
     readingStatus: { type: String, enum: LIBRARY_READING_STATUSES },
     rating: { type: Number, min: 1, max: 5 },
@@ -133,6 +156,7 @@ const libraryDocumentSchema: Schema<ILibraryDocument> = new Schema(
 );
 
 libraryDocumentSchema.index({ userId: 1, urlKey: 1 }, { unique: true });
+libraryDocumentSchema.index({ userId: 1, 'source.externalId': 1 }, { sparse: true });
 libraryDocumentSchema.index({ userId: 1, location: 1, updatedAt: -1 });
 libraryDocumentSchema.index({ userId: 1, tags: 1, updatedAt: -1 });
 libraryDocumentSchema.index({ userId: 1, folderId: 1, updatedAt: -1 });

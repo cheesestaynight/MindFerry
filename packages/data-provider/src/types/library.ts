@@ -205,6 +205,35 @@ export type TLibrarySummaryRequest = { endpoint?: string; model?: string };
 
 /** A draft summary: it is not saved until the person keeps it. */
 export type TLibrarySummaryResponse = { summary: string };
+/** A stored concierge brief: Markdown + HTML, private to the person who asked for it. */
+export type TLibraryBrief = {
+  id: string;
+  question: string;
+  language: 'vi' | 'en';
+  documentIds: string[];
+  status: 'running' | 'ready' | 'failed';
+  markdown: string | null;
+  html: string | null;
+  wordCount: number;
+  sourcesUsed: number;
+  costUsd: number;
+  inputTokens: number;
+  outputTokens: number;
+  error: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** The brief language. When omitted, it is detected from the question; the question itself is never translated. */
+export type TLibraryBriefRequest = {
+  documentIds: string[];
+  question: string;
+  language?: 'vi' | 'en';
+};
+
+export type TLibraryBriefResponse = { brief: TLibraryBrief };
+
+export type TLibraryBriefListResponse = { briefs: TLibraryBrief[] };
 
 export type TLibraryAskMode = 'find' | 'learn' | 'research' | 'catchup' | 'recommend';
 

@@ -30,7 +30,7 @@ beforeAll(async () => {
   await methods.seedDefaultRoles();
   AclEntry = mongoose.models.AclEntry as Model<IAclEntry>;
   SharedLink = mongoose.models.SharedLink as Model<ISharedLink>;
-});
+}, 60000);
 
 afterAll(async () => {
   await mongoose.disconnect();

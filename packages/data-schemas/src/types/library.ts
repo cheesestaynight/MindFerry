@@ -48,6 +48,14 @@ export interface LibraryDocumentInput {
   fetchedAt: Date;
   /** Only applied when the document is new; saving a page again never moves it out of the archive. */
   location?: LibraryLocationValue;
+  source?: {
+    provider?: 'raindrop';
+    externalId?: string;
+    collectionId?: number;
+    collection?: string;
+    lastUpdate?: Date;
+    highlights?: Array<{ text?: string; note?: string; color?: string; createdAt?: Date }>;
+  };
   /** Only applied when the document is new; a re-save never changes the tags the person has set. */
   tags?: string[];
 }
@@ -84,6 +92,14 @@ export interface LibraryDocumentSummary {
   thumbnailPath?: string;
   /** The original PDF is kept, so its pages can be shown as images. */
   hasSource: boolean;
+  source?: {
+    provider?: 'raindrop';
+    externalId?: string;
+    collectionId?: number;
+    collection?: string;
+    lastUpdate?: Date;
+    highlights?: Array<{ text?: string; note?: string; color?: string; createdAt?: Date }>;
+  };
   location: LibraryLocationValue;
   readingStatus?: LibraryReadingStatusValue;
   /** Whole stars, 1 to 5. */
@@ -235,6 +251,33 @@ export interface LibraryProgressRecord {
   textOffset: number;
   contentHash: string;
   updatedAt: Date;
+}
+
+/** C1: one brief a user asked for, as the API sees it. Private to the user. */
+export interface LibraryBriefRecord {
+  id: string;
+  userId: string;
+  question: string;
+  language: string;
+  documentIds: string[];
+  status: 'running' | 'ready' | 'failed';
+  markdown: string | null;
+  html: string | null;
+  wordCount: number;
+  sourcesUsed: number;
+  costUsd: number;
+  inputTokens: number;
+  outputTokens: number;
+  error: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface LibraryBriefInput {
+  userId: string;
+  question: string;
+  language: string;
+  documentIds: string[];
 }
 
 /** A book read somewhere else and tracked here by hand. It has no text. */

@@ -3,6 +3,8 @@ import { createHash, randomBytes } from 'crypto';
 import type {
   LibraryAnchorRecord,
   LibraryBookInput,
+  LibraryBriefInput,
+  LibraryBriefRecord,
   LibraryDataDeleteResult,
   LibraryDocumentInput,
   LibraryDocumentPatch,
@@ -48,6 +50,7 @@ import type {
   LibraryUnitTextResult,
 } from '~/types';
 import type { ILibraryHighlight } from '~/schema/libraryHighlight';
+import type { ILibraryBrief } from '~/schema/libraryBrief';
 import type { ILibraryDocument } from '~/schema/libraryDocument';
 import type { ILibraryProgress } from '~/schema/libraryProgress';
 import type { ILibraryResource } from '~/schema/libraryResource';
@@ -150,11 +153,18 @@ export interface LibraryMethods {
     userId: string,
     query: LibraryListQuery,
   ) => Promise<LibraryDocumentSummary[]>;
-  /** Best text match first. A blank query matches nothing. */
+  /**
+   * Best text match first. A blank query matches nothing.
+   * When options.minWordCount is set, only documents with at least
+   * that many words are returned. Ask retrieval sets it to
+   * the Ask minimum so title-only documents are never cited;
+   * the library search leaves it unset.
+   */
   searchLibraryDocuments: (
     userId: string,
     query: string,
-    limit: number,
+    limit?: number,
+    options?: { minWordCount?: number },
   ) => Promise<LibraryDocumentSummary[]>;
   /** How many documents the person has saved. */
   countLibraryDocuments: (userId: string) => Promise<number>;
@@ -221,6 +231,27 @@ export interface LibraryMethods {
     contentHash: string,
     unitIndex?: number,
   ) => Promise<LibraryProgressRecord | null>;
+  createLibraryBrief: (input: LibraryBriefInput) => Promise<LibraryBriefRecord>;
+  updateLibraryBrief: (
+    userId: string,
+    briefId: string,
+    patch: Partial<
+      Pick<
+        LibraryBriefRecord,
+        | 'status'
+        | 'markdown'
+        | 'html'
+        | 'wordCount'
+        | 'sourcesUsed'
+        | 'costUsd'
+        | 'inputTokens'
+        | 'outputTokens'
+        | 'error'
+      >
+    >,
+  ) => Promise<LibraryBriefRecord | null>;
+  listLibraryBriefs: (userId: string, limit?: number) => Promise<LibraryBriefRecord[]>;
+  getLibraryBrief: (userId: string, briefId: string) => Promise<LibraryBriefRecord | null>;
   /** Follows a feed. Following one already followed changes nothing; past `maxFeeds` nothing is added. */
   addLibraryFeed: (
     userId: string,
@@ -385,6 +416,7 @@ function toSummary(doc: ILibraryDocument): LibraryDocumentSummary {
     ...(doc.needsOcr === undefined ? {} : { needsOcr: doc.needsOcr }),
     ...(doc.truncated === undefined ? {} : { truncated: doc.truncated }),
     hasSource: doc.hasSource === true,
+    ...(doc.source ? { source: JSON.parse(JSON.stringify(doc.source)) } : {}),
     location: doc.location,
     ...(doc.readingStatus ? { readingStatus: doc.readingStatus } : {}),
     ...(doc.rating ? { rating: doc.rating } : {}),
@@ -475,6 +507,27 @@ function toProgressRecord(doc: ILibraryProgress): LibraryProgressRecord {
     updatedAt: doc.updatedAt,
   };
 }
+function toBriefRecord(doc: ILibraryBrief): LibraryBriefRecord {
+  return {
+    id: String(doc._id),
+    userId: String(doc.userId),
+    question: doc.question,
+    language: doc.language,
+    documentIds: (doc.documentIds ?? []).map((id) => String(id)),
+    status: doc.status,
+    markdown: doc.markdown ?? null,
+    html: doc.html ?? null,
+    wordCount: doc.wordCount ?? 0,
+    sourcesUsed: doc.sourcesUsed ?? 0,
+    costUsd: doc.costUsd ?? 0,
+    inputTokens: doc.inputTokens ?? 0,
+    outputTokens: doc.outputTokens ?? 0,
+    error: doc.error ?? null,
+    createdAt: doc.createdAt,
+    updatedAt: doc.updatedAt,
+  };
+}
+
 
 export function createLibraryMethods(mongoose: typeof import('mongoose')): LibraryMethods {
   async function saveLibraryDocument(
@@ -1097,10 +1150,99 @@ export function createLibraryMethods(mongoose: typeof import('mongoose')): Libra
     return mongoose.models.LibraryDocument.countDocuments({ userId: toObjectId(userId) });
   }
 
-  async function searchLibraryDocuments(
+  /**
+ * Common English words that carry no topic, so they never earn a title bonus.
+ * Query terms that do carry the topic (claude, code, codex, gemini, cli, ...)
+ * are not in this list.
+ */
+const LIBRARY_SEARCH_STOPWORDS = new Set([
+  'a', 'an', 'and', 'are', 'as', 'at', 'be', 'been', 'but', 'by', 'can', 'could', 'did',
+  'do', 'does', 'for', 'from', 'has', 'have', 'how', 'in', 'is', 'it', 'its', 'of', 'on',
+  'or', 'that', 'the', 'to', 'was', 'were', 'what', 'when', 'where', 'which', 'who', 'why',
+  'will', 'with', 'would', 'you', 'your',
+]);
+
+/**
+ * A document shorter than this is a snippet, not a source to compare against.
+ * Library text comes from Raindrop excerpts, so most documents are short;
+ * 50 words keeps the bar low while still filtering one-sentence posts.
+ */
+const MIN_SUBSTANCE_WORDS = 50;
+
+/**
+ * How much extra a document earns for being long enough to discuss the
+ * topic, on top of `substanceBonus`. It grows with the log of the word
+ * count past the substance bar and stops at +0.6 (reached at 200 words),
+ * so a very long document cannot outrank a more relevant one on length
+ * alone. A 60-word post adds ~0.08, a 100-word document ~0.30, and a
+ * 200-word document the full 0.6.
+ */
+const MAX_DEPTH_BONUS = 0.6;
+
+/**
+ * How much each distinct query term covered by the title is worth, on
+ * top of `titleBonus`. A title that names more of the question's terms is
+ * more likely to be about the question than one that mentions a single
+ * tool, so covering three terms beats covering two even when the title
+ * bonus itself is capped. Capped at +0.75, so a title that merely lists
+ * the tools still cannot dominate.
+ */
+const COVERAGE_PER_TERM = 0.17;
+const MAX_COVERAGE_BONUS = 0.75;
+
+/**
+ * Re-rank MongoDB $text candidates. $text textScore rewards term density, so a
+ * one-sentence post that lists every query term outranks a longer document
+ * that discusses the topic. The adjusted score keeps textScore as the base
+ * and adds four bounded signals from the summary projection: title relevance
+ * (+0.25 per distinct query term present as a whole word in the title,
+ * capped at +0.5, so a title that merely lists the tools cannot dominate),
+ * substance (log10(wordCount + 1) - 1, floored at 0, so
+ * a 10-word post adds ~0 and a 200+ word document adds ~1.3), depth
+ * (log10(wordCount / 50), floored at 0 and capped at +0.6, so a document
+ * keeps earning for length up to 200 words and no further), and title
+ * coverage (+0.17 per distinct query term present in the title, capped
+ * at +0.75, so a document that covers more of the question's terms
+ * outranks one that only repeats a single term). Documents
+ * under MIN_SUBSTANCE_WORDS rank below every document that clears the bar.
+ */
+function rankLibrarySearchResults(
+  docs: (ILibraryDocument & { score?: number })[],
+  query: string,
+): (ILibraryDocument & { score?: number })[] {
+  const terms = [...new Set(query.toLowerCase().split(/[^a-z0-9]+/))].filter(
+    (term) => term.length > 1 && !LIBRARY_SEARCH_STOPWORDS.has(term),
+  );
+  const ranked = docs.map((doc) => {
+    const titleWords = new Set((doc.title ?? '').toLowerCase().split(/[^a-z0-9]+/));
+    const titleHits = terms.filter((term) => titleWords.has(term)).length;
+    const titleBonus = Math.min(0.5, 0.25 * titleHits);
+    const substanceBonus = Math.max(0, Math.log10((doc.wordCount ?? 0) + 1) - 1);
+    const depthBonus = Math.min(
+      MAX_DEPTH_BONUS,
+      Math.max(0, Math.log10((doc.wordCount ?? 0) / 50)),
+    );
+    const coverageBonus = Math.min(MAX_COVERAGE_BONUS, COVERAGE_PER_TERM * titleHits);
+    return {
+      doc,
+      substantive: (doc.wordCount ?? 0) >= MIN_SUBSTANCE_WORDS,
+      score: (doc.score ?? 0) + titleBonus + substanceBonus + depthBonus + coverageBonus,
+    };
+  });
+  ranked.sort((a, b) => {
+    if (a.substantive !== b.substantive) {
+      return a.substantive ? -1 : 1;
+    }
+    return b.score - a.score;
+  });
+  return ranked.map(({ doc }) => doc);
+}
+
+async function searchLibraryDocuments(
     userId: string,
     query: string,
-    limit: number,
+  limit: number = 20,
+    options?: { minWordCount?: number },
   ): Promise<LibraryDocumentSummary[]> {
     const term = query.trim();
     if (term.length === 0) {
@@ -1108,13 +1250,22 @@ export function createLibraryMethods(mongoose: typeof import('mongoose')): Libra
     }
     const LibraryDocument = mongoose.models.LibraryDocument;
     const docs = (await LibraryDocument.find(
-      { userId: toObjectId(userId), $text: { $search: term } },
+    {
+      userId: toObjectId(userId),
+      $text: { $search: term },
+      // Ask retrieval only: skip title-only documents (wordCount below
+      // the Ask minimum) - they carry no citable content. The library
+      // search leaves minWordCount unset, so it still finds them.
+      ...(options?.minWordCount !== undefined
+        ? { wordCount: { $gte: options.minWordCount } }
+        : {}),
+    },
       { ...SUMMARY_PROJECTION, score: { $meta: 'textScore' } },
     )
       .sort({ score: { $meta: 'textScore' } })
       .limit(limit)
-      .lean()) as unknown as ILibraryDocument[];
-    return docs.map(toSummary);
+      .lean()) as unknown as (ILibraryDocument & { score?: number })[];
+    return rankLibrarySearchResults(docs, term).map(toSummary);
   }
 
   async function updateLibraryDocument(
@@ -1481,6 +1632,72 @@ export function createLibraryMethods(mongoose: typeof import('mongoose')): Libra
       { upsert: true, new: true },
     ).lean()) as unknown as ILibraryProgress;
     return toProgressRecord(doc);
+  }
+  async function createLibraryBrief(
+    input: LibraryBriefInput,
+  ): Promise<LibraryBriefRecord> {
+    const doc = (await mongoose.models.LibraryBrief.create({
+      userId: toObjectId(input.userId),
+      question: input.question,
+      language: input.language,
+      documentIds: input.documentIds.map((id) => toObjectId(id)),
+      status: 'running',
+    })) as unknown as ILibraryBrief;
+    return toBriefRecord(doc);
+  }
+
+  async function updateLibraryBrief(
+    userId: string,
+    briefId: string,
+    patch: Partial<
+      Pick<
+        LibraryBriefRecord,
+        | 'status'
+        | 'markdown'
+        | 'html'
+        | 'wordCount'
+        | 'sourcesUsed'
+        | 'costUsd'
+        | 'inputTokens'
+        | 'outputTokens'
+        | 'error'
+      >
+    >,
+  ): Promise<LibraryBriefRecord | null> {
+    if (!Types.ObjectId.isValid(briefId)) {
+      return null;
+    }
+    const doc = (await mongoose.models.LibraryBrief.findOneAndUpdate(
+      { _id: toObjectId(briefId), userId: toObjectId(userId) },
+      { $set: patch },
+      { new: true },
+    ).lean()) as unknown as ILibraryBrief | null;
+    return doc ? toBriefRecord(doc) : null;
+  }
+
+  async function listLibraryBriefs(
+    userId: string,
+    limit = 20,
+  ): Promise<LibraryBriefRecord[]> {
+    const docs = (await mongoose.models.LibraryBrief.find({ userId: toObjectId(userId) })
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .lean()) as unknown as ILibraryBrief[];
+    return docs.map((doc) => toBriefRecord(doc));
+  }
+
+  async function getLibraryBrief(
+    userId: string,
+    briefId: string,
+  ): Promise<LibraryBriefRecord | null> {
+    if (!Types.ObjectId.isValid(briefId)) {
+      return null;
+    }
+    const doc = (await mongoose.models.LibraryBrief.findOne({
+      _id: toObjectId(briefId),
+      userId: toObjectId(userId),
+    }).lean()) as unknown as ILibraryBrief | null;
+    return doc ? toBriefRecord(doc) : null;
   }
 
   async function addLibraryFeed(
@@ -2115,6 +2332,10 @@ export function createLibraryMethods(mongoose: typeof import('mongoose')): Libra
     reanchorLibraryHighlights,
     getLibraryProgress,
     setLibraryProgress,
+    createLibraryBrief,
+    updateLibraryBrief,
+    listLibraryBriefs,
+    getLibraryBrief,
     addLibraryFeed,
     listLibraryFeeds,
     getLibraryFeed,

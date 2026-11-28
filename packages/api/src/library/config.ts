@@ -2,6 +2,9 @@ import type { AppConfig } from '@librechat/data-schemas';
 import type { LibraryIsolationConfig } from './worker';
 import { DEFAULT_REVIEW_PER_DAY } from './review';
 import { DEFAULT_CHAT_MAX_CHARS } from './chat';
+import { DEFAULT_COST_CAPS } from '../billing/pricing';
+import type { LlmCostCaps } from './costCaps';
+import { BRIEF_DEFAULT_COST_CAP_USD, BRIEF_MAX_QUOTE_WORDS } from './brief';
 
 const ISOLATION_DEFAULTS: LibraryIsolationConfig = {
   mode: 'process',
@@ -52,6 +55,18 @@ export function getLibrarySummaryModel(
   };
 }
 
+/**
+ * B2 (cost caps): USD caps for Ask / summary / brief. Defaults match
+ * DEFAULT_COST_CAPS in billing/pricing.ts and the configSchema defaults.
+ */
+export function getLibraryCostCaps(config?: AppConfig): LlmCostCaps {
+  const caps = config?.contextHub?.library?.costCaps;
+  return {
+    perUserDailyUsd: caps?.perUserDailyUsd ?? DEFAULT_COST_CAPS.perUserDailyUsd,
+    deploymentTotalUsd: caps?.deploymentTotalUsd ?? DEFAULT_COST_CAPS.deploymentTotalUsd,
+  };
+}
+
 export interface LibrarySharing {
   enabled: boolean;
   notice?: string;
@@ -82,4 +97,28 @@ export function getLibraryKeepPdfOriginals(config: AppConfig | undefined): boole
  */
 export function isLibraryEnabled(config: AppConfig | undefined): boolean {
   return config?.contextHub?.library?.enabled === true;
+}
+
+export interface LibraryBriefConfig {
+  enabled: boolean;
+  maxSources: number;
+  maxWords: number;
+  maxQuoteWords: number;
+  costCapUsd: number;
+}
+
+/**
+ * C1: the `library.brief` settings in force, with the schema defaults filled
+ * in. Briefs are off unless `enabled` is true. The defaults mirror the
+ * `library.brief` block in the config schema (packages/data-provider).
+ */
+export function getLibraryBrief(config: AppConfig | undefined): LibraryBriefConfig {
+  const brief = config?.contextHub?.library?.brief;
+  return {
+    enabled: brief?.enabled === true,
+    maxSources: brief?.maxSources ?? 10,
+    maxWords: brief?.maxWords ?? 1000,
+    maxQuoteWords: brief?.maxQuoteWords ?? BRIEF_MAX_QUOTE_WORDS,
+    costCapUsd: brief?.costCapUsd ?? BRIEF_DEFAULT_COST_CAP_USD,
+  };
 }

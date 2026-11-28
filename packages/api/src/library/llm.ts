@@ -9,6 +9,9 @@ import { resolveRequestTenantId } from '~/middleware/tenant';
 import { resolveConfigHeaders } from '~/utils/headers';
 import { omitTitleOptions } from '~/agents/client';
 import { createSafeUser } from '~/utils/env';
+import { getLibraryCostCaps } from './config';
+import { checkLlmCostCaps, recordLlmCost } from './costCaps';
+import type { LlmCostFeature } from './costCaps';
 
 /** A summary is a few hundred tokens; this stops a model that ignores the length asked for. */
 const MAX_OUTPUT_TOKENS = 1024;
@@ -17,7 +20,7 @@ const TIMEOUT_MS = 90_000;
 
 export class LibraryModelError extends Error {
   constructor(
-    readonly code: 'model_unavailable' | 'insufficient_balance' | 'empty_completion',
+    readonly code: 'model_unavailable' | 'insufficient_balance' | 'empty_completion' | 'quota_exceeded',
     message: string,
   ) {
     super(message);
@@ -34,7 +37,15 @@ export interface LibraryTextRequest {
    * Whether the call is spent against the person's balance, and refused when they have none left.
    * On unless the deployment pays for the model.
    */
+  /** Which library feature this call serves; used for the B2 cost cap and cost log. */
+  feature?: LlmCostFeature;
   chargeUser?: boolean;
+  /**
+   * Longest the model may write for this call, in tokens. Defaults to
+   * 1024, the same cap as a one-paragraph summary. The brief's
+   * synthesize step needs more room than a summary.
+   */
+  maxTokens?: number;
 }
 
 /** Runs a one-shot prompt on the endpoint and model the person picked, with their own credentials. */
@@ -78,7 +89,7 @@ function textOf(content: unknown): string {
 
 async function resolve(
   req: ServerRequest,
-  { endpoint, model }: Pick<LibraryTextRequest, 'endpoint' | 'model'>,
+  { endpoint, model, maxTokens }: Pick<LibraryTextRequest, 'endpoint' | 'model' | 'maxTokens'>,
   db: EndpointDbMethods,
 ): Promise<{ provider: Providers; clientOptions: ClientOptions }> {
   if (isAgentsEndpoint(endpoint) || isAssistantsEndpoint(endpoint)) {
@@ -121,14 +132,14 @@ async function resolve(
   const gpt5Plus = /\bgpt-[5-9](?:\.\d+)?\b/i.test(model);
   const oSeries = /\bo[1-9](?:[-.]|\b)/i.test(model);
   if (provider === Providers.GOOGLE || provider === Providers.VERTEXAI) {
-    (clientOptions as { maxOutputTokens?: number }).maxOutputTokens = MAX_OUTPUT_TOKENS;
+    (clientOptions as { maxOutputTokens?: number }).maxOutputTokens = maxTokens ?? MAX_OUTPUT_TOKENS;
   } else if (gpt5Plus) {
     const name = (raw as { useResponsesApi?: boolean }).useResponsesApi
       ? 'max_output_tokens'
       : 'max_completion_tokens';
-    clientOptions.modelKwargs = { ...(clientOptions.modelKwargs ?? {}), [name]: MAX_OUTPUT_TOKENS };
+    clientOptions.modelKwargs = { ...(clientOptions.modelKwargs ?? {}), [name]: maxTokens ?? MAX_OUTPUT_TOKENS };
   } else if (!oSeries) {
-    (clientOptions as { maxTokens?: number }).maxTokens = MAX_OUTPUT_TOKENS;
+    (clientOptions as { maxTokens?: number }).maxTokens = maxTokens ?? MAX_OUTPUT_TOKENS;
   }
   if (options.configOptions) {
     clientOptions.configuration = options.configOptions;
@@ -157,6 +168,20 @@ export function createLibraryTextGenerator({ db }: LibraryTextGeneratorDeps): Li
       const record = await db.findBalanceByUser(userId);
       if ((record?.tokenCredits ?? 0) <= 0) {
         throw new LibraryModelError('insufficient_balance', 'No credits left');
+      }
+    }
+    // B2 (cost caps): turn away a call that would breach the per-user daily
+    // USD cap or the deployment-wide total USD cap.
+    if (userId) {
+      const caps = getLibraryCostCaps(appConfig);
+      const costCheck = await checkLlmCostCaps(userId, caps);
+      if (!costCheck.allowed) {
+        throw new LibraryModelError(
+          'quota_exceeded',
+          costCheck.scope === 'deployment'
+            ? 'The workspace AI cost limit has been reached'
+            : 'Your daily AI cost limit has been reached',
+        );
       }
     }
 
@@ -199,6 +224,17 @@ export function createLibraryTextGenerator({ db }: LibraryTextGeneratorDeps): Li
         .catch(() => undefined);
     }
 
+    // B2 (cost caps): log and record the USD cost of this call.
+    if (userId && usage) {
+      await recordLlmCost({
+        userId,
+        feature: request.feature ?? 'summary',
+        model: request.model,
+        endpoint: request.endpoint,
+        inputTokens: usage.input_tokens ?? 0,
+        outputTokens: usage.output_tokens ?? 0,
+      });
+    }
     const text = textOf(response.content);
     if (!text) {
       throw new LibraryModelError('empty_completion', 'The model returned no text');

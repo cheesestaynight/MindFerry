@@ -26,6 +26,15 @@ export interface IUser extends Document {
   avatar?: string;
   provider: string;
   role?: string;
+  // MindFerry billing v1: subscription fields (Stripe-backed, see packages/api/src/billing/pricing.ts).
+  stripeCustomerId?: string;
+  stripeSubscriptionId?: string;
+  subscriptionStatus?: 'free' | 'trialing' | 'active' | 'past_due' | 'canceled' | 'incomplete';
+  subscriptionPlan?: 'free' | 'pro' | 'founding';
+  currentPeriodEnd?: Date;
+  trialEnd?: Date;
+  graceUntil?: Date;
+  foundingLockedUntil?: Date;
   googleId?: string;
   facebookId?: string;
   openidId?: string;

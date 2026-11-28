@@ -30,6 +30,8 @@ import type {
   LibrarySessionSummary,
   LibraryShareRecord,
   LibraryShareTarget,
+  LibraryBriefInput,
+  LibraryBriefRecord,
 } from '@librechat/data-schemas';
 import type { DocumentDraft } from './ingest/saveDocument';
 import type { DailyReview, ReviewAction } from './review';
@@ -40,11 +42,12 @@ import type { FetchedImage } from './ingest/image';
 import type { ExportFormat } from './export';
 import type { InboundEmail } from './inbox';
 import type { ChatSource } from './chat';
+import type { BriefSourceInput } from './brief';
 import { EXPORT_MAX_HIGHLIGHTS, highlightsToCsv, highlightsToMarkdown } from './export';
 import { emailKey, generateInboxToken, hashInboxToken, textToHtml } from './inbox';
 import { readingMinutes, sanitizeArticleHtml, totalWords } from './ingest/extract';
 import { DEFAULT_REVIEW_PER_DAY, MAX_REVIEW_EXTRA, startOfDay } from './review';
-import { ASK_LIMITS, MIN_CHARS_PER_DOCUMENT, needsTopic } from './ask';
+import { ASK_LIMITS, MIN_ASK_WORD_COUNT, MIN_CHARS_PER_DOCUMENT, needsTopic } from './ask';
 import { locationFor, parseGoodreadsCsv } from './import/goodreads';
 import { createAnchor, resolveAnchor } from './anchor/textQuote';
 import { fetchFeed, subscribeToUrl } from './feed/fetchFeed';
@@ -304,6 +307,30 @@ export interface LibraryService {
     id: string,
     options?: { unitIndex?: number },
   ) => Promise<ChatSource | null>;
+  /** One saved document shaped for the brief pipeline (select → extract → synthesize). */
+  getBriefSource: (userId: string, id: string) => Promise<BriefSourceInput | null>;
+  /** A brief record, stored privately for the person who asked for it. */
+  createBrief: (input: LibraryBriefInput) => Promise<LibraryBriefRecord>;
+  updateBrief: (
+    userId: string,
+    briefId: string,
+    patch: Partial<
+      Pick<
+        LibraryBriefRecord,
+        | 'status'
+        | 'markdown'
+        | 'html'
+        | 'wordCount'
+        | 'sourcesUsed'
+        | 'costUsd'
+        | 'inputTokens'
+        | 'outputTokens'
+        | 'error'
+      >
+    >,
+  ) => Promise<LibraryBriefRecord | null>;
+  listBriefs: (userId: string, limit?: number) => Promise<LibraryBriefRecord[]>;
+  getBrief: (userId: string, briefId: string) => Promise<LibraryBriefRecord | null>;
   /** How many documents the person has saved. */
   count: (userId: string) => Promise<number>;
   /**
@@ -430,6 +457,10 @@ function stripTags(html: string): string {
     .replace(/<[^>]*>/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+function stripHtml(html: string): string {
+  return html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 function toSummary(doc: LibraryDocumentRecord): LibraryDocumentSummary {
@@ -1054,7 +1085,7 @@ export function createLibraryService({
         if (!topic) {
           return { status: 'no_matches' as const };
         }
-        const found = await methods.searchLibraryDocuments(userId, topic, limits.documents * 3);
+    const found = await methods.searchLibraryDocuments(userId, topic, limits.documents * 3, { minWordCount: MIN_ASK_WORD_COUNT });
         // What to read next is only what has not been read, so the archive is left out.
         documents = (
           mode === 'recommend' ? found.filter((doc) => doc.location !== 'archive') : found
@@ -1150,6 +1181,68 @@ export function createLibraryService({
         truncated: truncated || joined.truncated,
         highlights,
       };
+    },
+
+  async getBriefSource(userId: string, id: string) {
+    const document = await methods.getLibraryDocument(userId, id);
+    if (!document) {
+      return null;
+    }
+    const highlights = await methods.listLibraryHighlights(userId, String(document.id));
+    const text = (document.text || '').trim() || stripHtml(String(document.contentHtml || ''));
+    return {
+      id: String(document.id),
+      title: document.title || 'Untitled',
+      byline: document.byline || undefined,
+      siteName: document.siteName || undefined,
+      url: document.normalizedUrl || undefined,
+      savedAt: document.fetchedAt || document.createdAt,
+      text,
+      wordCount: document.wordCount,
+      highlights: (highlights || [])
+        .map((highlight) => ({
+          exact: String(highlight.anchor && highlight.anchor.exact ? highlight.anchor.exact : ''),
+          unitIndex:
+            highlight.unit && typeof highlight.unit.index === 'number'
+              ? highlight.unit.index
+              : undefined,
+          orphaned: Boolean(highlight.orphaned),
+        }))
+        .filter((highlight) => highlight.exact),
+    };
+  },
+
+    createBrief(input: LibraryBriefInput) {
+      return methods.createLibraryBrief(input);
+    },
+
+    updateBrief(
+      userId: string,
+      briefId: string,
+      patch: Partial<
+        Pick<
+          LibraryBriefRecord,
+          | 'status'
+          | 'markdown'
+          | 'html'
+          | 'wordCount'
+          | 'sourcesUsed'
+          | 'costUsd'
+          | 'inputTokens'
+          | 'outputTokens'
+          | 'error'
+        >
+      >,
+    ) {
+      return methods.updateLibraryBrief(userId, briefId, patch);
+    },
+
+    listBriefs(userId: string, limit?: number) {
+      return methods.listLibraryBriefs(userId, limit);
+    },
+
+    getBrief(userId: string, briefId: string) {
+      return methods.getLibraryBrief(userId, briefId);
     },
 
     reviewHighlight(userId: string, id: string, action: ReviewAction) {

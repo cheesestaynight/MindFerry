@@ -23,6 +23,13 @@ export const ASK_LIMITS: Record<AskMode, { documents: number; fullText: boolean 
 
 /** Fewest characters of text each document gets, however many are shown. */
 export const MIN_CHARS_PER_DOCUMENT = 1_500;
+/**
+ * Fewest words a document needs for Ask to cite it. Below this a document
+ * is title-only (no excerpt or body text, so the searchable text is just
+ * the title) and carries no citable content, so Ask never cites it. The
+ * library itself still lists it.
+ */
+export const MIN_ASK_WORD_COUNT = 20;
 
 export interface AskEntry {
   document: LibraryDocumentSummary;
@@ -74,10 +81,21 @@ function request(mode: AskMode, topic: string | undefined): string {
 }
 
 function describe(document: LibraryDocumentSummary): string {
+  const domain = document.siteName ?? document.byline;
+  const source =
+    domain && document.normalizedUrl ? `[${domain}](${document.normalizedUrl})` : domain;
+  const location = document.location
+    ? `Library: ${document.location.charAt(0).toUpperCase()}${document.location.slice(1)}`
+    : undefined;
+  const collection = document.source?.collection
+    ? `Raindrop: ${document.source.collection}`
+    : undefined;
   return [
-    document.siteName ?? document.byline,
+    source,
     document.kind === 'article' ? undefined : document.kind.toUpperCase(),
     `${Math.max(1, document.readingMinutes)} min`,
+    location,
+    collection,
     document.tags.length > 0 ? `tags: ${document.tags.slice(0, 8).join(', ')}` : undefined,
   ]
     .filter(Boolean)
@@ -108,11 +126,33 @@ function block(entry: AskEntry, index: number): string {
  * theirs and carries the third-party text behind a notice, and it goes through the app's own
  * conversation importer so content filters and size limits apply.
  */
+/**
+ * The chat target a Library Ask runs on when the caller does not name a
+ * usable model. FreeLLMAPI's "auto" router model is rate-limited (429) for
+ * Asks, and a missing model leaves the new chat model-less, so an Ask that
+ * arrives without a model -- or with "auto", which is what the old default
+ * stored -- runs on this pinned model instead of failing on the limit.
+ * A caller that names a real model keeps it; only the default is pinned.
+ */
+export const ASK_DEFAULT_ENDPOINT = 'anthropic';
+export const ASK_DEFAULT_MODEL = 'claude-haiku-4-5-20251001';
+
+export function resolveAskTarget(target: { endpoint?: string; model?: string } = {}): {
+  endpoint?: string;
+  model?: string;
+} {
+  if (!target.model || target.model === 'auto') {
+    return { endpoint: ASK_DEFAULT_ENDPOINT, model: ASK_DEFAULT_MODEL };
+  }
+  return target;
+}
+
 export function convertLibraryAskToChat(
   source: AskSource,
   target: { endpoint?: string; model?: string } = {},
 ): HubContinueImport {
   const { mode, topic, entries } = source;
+  const resolvedTarget = resolveAskTarget(target);
   const when = new Date().toISOString();
   const interests =
     source.recentHighlights && source.recentHighlights.length > 0
@@ -145,16 +185,16 @@ export function convertLibraryAskToChat(
       sender: 'MindFerry',
       isCreatedByUser: false,
       createdAt: when,
-      ...(target.endpoint ? { endpoint: target.endpoint } : {}),
-      ...(target.model ? { model: target.model } : {}),
+      ...(resolvedTarget.endpoint ? { endpoint: resolvedTarget.endpoint } : {}),
+      ...(resolvedTarget.model ? { model: resolvedTarget.model } : {}),
     },
   ];
 
   return {
     conversationId: `library-ask:${mode}`,
     title: (topic ? `${modeTitle(mode)}: ${topic}` : modeTitle(mode)).slice(0, 120),
-    ...(target.endpoint ? { endpoint: target.endpoint } : {}),
-    ...(target.model ? { options: { model: target.model } } : {}),
+    ...(resolvedTarget.endpoint ? { endpoint: resolvedTarget.endpoint } : {}),
+    ...(resolvedTarget.model ? { options: { model: resolvedTarget.model } } : {}),
     messages,
   };
 }

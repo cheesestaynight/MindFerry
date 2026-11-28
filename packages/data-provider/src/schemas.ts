@@ -1531,6 +1531,10 @@ export const tSharedLinkSchema = z.object({
   title: z.string(),
   createdAt: z.string(),
   updatedAt: z.string(),
+  /** Whether the link is public (the owner explicitly enabled it). */
+  isPublic: z.boolean().optional(),
+  /** When the link was made public; null when private. */
+  publicEnabledAt: z.string().nullable().optional(),
 });
 
 export type TSharedLink = z.infer<typeof tSharedLinkSchema>;

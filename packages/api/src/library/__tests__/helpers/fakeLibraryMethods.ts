@@ -1,5 +1,5 @@
 import type {
-  LibraryBookInput,
+  LibraryBookInput, LibraryBriefInput, LibraryBriefRecord,
   LibraryDocumentInput,
   LibraryDocumentRecord,
   LibraryFeedState,
@@ -20,6 +20,7 @@ export function createFakeLibraryMethods() {
   const documents = new Map<string, LibraryDocumentRecord & { userId: string }>();
   const highlights = new Map<string, LibraryHighlightRecord & { userId: string }>();
   const progress = new Map<string, LibraryProgressRecord & { userId: string }>();
+const briefs = new Map<string, LibraryBriefRecord>();
   const units = new Map<string, LibraryUnitRecord & { userId: string }>();
   const resources = new Map<string, LibraryResourceRecord & { userId: string }>();
   const sources = new Map<string, Uint8Array>();
@@ -449,6 +450,42 @@ export function createFakeLibraryMethods() {
       };
       progress.set(`${userId}:${documentId}`, record);
       return { ...record };
+    },
+    async createLibraryBrief(input: LibraryBriefInput) {
+      const now = new Date();
+      const record = {
+        ...input,
+        id: nextId(),
+        status: 'running' as const,
+        markdown: null,
+        html: null,
+        wordCount: 0,
+        sourcesUsed: 0,
+        costUsd: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        error: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      briefs.set(record.id, record);
+      return { ...record };
+    },
+    async updateLibraryBrief(userId: string, briefId: string, patch: Partial<{ status: 'running' | 'ready' | 'failed'; markdown: string | null; html: string | null; wordCount: number; sourcesUsed: number; costUsd: number; inputTokens: number; outputTokens: number; error: string | null }>) {
+      const record = briefs.get(briefId);
+      if (!record || record.userId !== userId) return null;
+      Object.assign(record, patch, { updatedAt: new Date() });
+      return { ...record };
+    },
+    async listLibraryBriefs(userId: string, limit?: number) {
+      const rows = [...briefs.values()]
+        .filter((brief) => brief.userId === userId)
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+      return (limit === undefined ? rows : rows.slice(0, limit)).map((brief) => ({ ...brief }));
+    },
+    async getLibraryBrief(userId: string, briefId: string) {
+      const record = briefs.get(briefId);
+      return record && record.userId === userId ? { ...record } : null;
     },
     async saveLibraryUnitText(userId, documentId, index, input, minChars) {
       const doc = documents.get(documentId);

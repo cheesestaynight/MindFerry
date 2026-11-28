@@ -9,6 +9,7 @@ export interface ISharedLink extends Document {
   shareId?: string;
   targetMessageId?: string;
   expiredAt?: Date;
+  publicEnabledAt?: Date;
   createdAt?: Date;
   updatedAt?: Date;
   tenantId?: string;
@@ -72,6 +73,11 @@ const shareSchema: Schema<ISharedLink> = new Schema(
     },
     expiredAt: {
       type: Date,
+    },
+    publicEnabledAt: {
+      type: Date,
+      default: undefined,
+      index: true,
     },
     snapshotFiles: {
       type: Boolean,

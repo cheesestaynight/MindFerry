@@ -46,6 +46,15 @@ export const user = () => `${BASE_URL}/api/user`;
 export const userPreferences = () => `${user()}/preferences`;
 
 export const balance = () => `${BASE_URL}/api/balance`;
+export const billingPlans = () => `${BASE_URL}/api/billing/plans`;
+export const billingSubscription = () => `${BASE_URL}/api/billing/subscription`;
+export const billingCheckout = () => `${BASE_URL}/api/billing/checkout`;
+export const billingPortal = () => `${BASE_URL}/api/billing/portal`;
+export const raindropConnect = () => `${BASE_URL}/api/raindrop/connect`;
+export const raindropStatus = () => `${BASE_URL}/api/raindrop/status`;
+export const raindropSyncNow = () => `${BASE_URL}/api/raindrop/sync-now`;
+export const raindropCollections = () => `${BASE_URL}/api/raindrop/collections`;
+export const raindropDisconnect = () => `${BASE_URL}/api/raindrop/disconnect`;
 
 export const userPlugins = () => `${BASE_URL}/api/user/plugins`;
 
@@ -114,6 +123,7 @@ export const getSharedLinks = (
 ) => `${shareRoot}${buildQuery({ pageSize, sortBy, sortDirection, search, cursor })}`;
 export const createSharedLink = (conversationId: string) => `${shareRoot}/${conversationId}`;
 export const updateSharedLink = (shareId: string) => `${shareRoot}/${shareId}`;
+export const sharedLinkPublic = (shareId: string) => `${shareRoot}/${shareId}/public`;
 /** Share-scoped file routes: serve snapshotted files via shared-link permission. */
 export const sharedFile = (shareId: string, fileId: string) =>
   `${shareRoot}/${shareId}/files/${encodeURIComponent(fileId)}`;
@@ -245,6 +255,25 @@ export const librarySession = (id: string, sid: string) =>
 export const libraryStats = (days: number, offsetMinutes: number) =>
   `${BASE_URL}/api/library/stats?days=${days}&offset=${offsetMinutes}`;
 
+export const bridgeOverview = () => `${BASE_URL}/api/bridge/overview`;
+
+export const bridgeTasks = () => `${BASE_URL}/api/bridge/tasks`;
+export const bridgeRoles = () => `${BASE_URL}/api/bridge/roles`;
+export const bridgeRole = (id: string) => `${BASE_URL}/api/bridge/roles/${encodeURIComponent(id)}`;
+export const bridgeRoleAssign = (id: string) =>
+  `${BASE_URL}/api/bridge/roles/${encodeURIComponent(id)}/assign`;
+
+export const bridgeTaskProposals = (id: string) =>
+  `${BASE_URL}/api/bridge/tasks/${encodeURIComponent(id)}/proposals`;
+export const bridgeApprovals = () => `${BASE_URL}/api/bridge/approvals`;
+export const bridgeApprovalDecide = (id: string) =>
+  `${BASE_URL}/api/bridge/approvals/${encodeURIComponent(id)}/decide`;
+export const bridgeAudit = (proposalId?: string) =>
+  `${BASE_URL}/api/bridge/audit${proposalId ? `?proposalId=${encodeURIComponent(proposalId)}` : ''}`;
+
+export const bridgeResult = (id: string) =>
+  `${BASE_URL}/api/bridge/tasks/${encodeURIComponent(id)}/result`;
+
 export const libraryDocumentShare = (id: string) =>
   `${BASE_URL}/api/library/documents/${encodeURIComponent(id)}/share`;
 
@@ -269,6 +298,11 @@ export const librarySummary = (id: string) =>
 export const libraryAsk = () => `${BASE_URL}/api/library/ask`;
 
 export const libraryCount = () => `${BASE_URL}/api/library/count`;
+
+export const libraryBriefs = () => `${BASE_URL}/api/library/briefs`;
+
+export const libraryBrief = (id: string) =>
+  `${BASE_URL}/api/library/briefs/${encodeURIComponent(id)}`;
 
 export const libraryReview = (offsetMinutes: number, extra: number) =>
   `${BASE_URL}/api/library/review?offset=${offsetMinutes}&extra=${extra}`;

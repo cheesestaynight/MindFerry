@@ -22,6 +22,16 @@ import type {
   TAgentsEndpoint,
 } from './config';
 import type { BalanceRefillMode, RefillIntervalUnit } from './balance';
+export type {
+  TBillingCheckoutRequest,
+  TBillingCheckoutResponse,
+  TBillingPlan,
+  TBillingPlanId,
+  TBillingPlansResponse,
+  TBillingPortalResponse,
+  TBillingStatus,
+  TBillingSubscriptionResponse,
+} from './billing';
 import type { StatefulCodeEnvironment } from './stateful-code';
 import type { CodeApprovalMode } from './code/approval';
 import type { EToolResources } from './types/tools';
@@ -536,6 +546,10 @@ export type TUpdateShareLinkRequest = Pick<TSharedLink, 'shareId' | 'targetMessa
 export type TSharedLinkResponse = Pick<TSharedLink, 'shareId'> &
   Pick<TSharedLink, 'targetMessageId'> &
   Pick<TConversation, 'conversationId'> & {
+    /** Whether the link is public (the owner explicitly enabled it). */
+    isPublic?: boolean;
+    /** When the link was made public; null when private. */
+    publicEnabledAt?: string | null;
     _id?: string;
   };
 
@@ -544,6 +558,13 @@ export type TSharedLinkGetResponse = Omit<TSharedLinkResponse, 'shareId'> & {
   success: boolean;
   /** Per-link "share files" choice; absent on legacy links (treated as enabled). */
   snapshotFiles?: boolean;
+};
+
+/** Response of the public-link enable/disable endpoints (B5). */
+export type TPublicSharedLinkResponse = {
+  shareId: string;
+  isPublic: boolean;
+  publicEnabledAt: string | null;
 };
 
 // type for getting conversation tags
@@ -1477,3 +1498,4 @@ export type TLangfuseSessionLinkResponse = {
 };
 
 export * from './types/library';
+export * from './types/bridge';
