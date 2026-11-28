@@ -13,6 +13,12 @@
 const path = require('path');
 require('module-alias')({ base: path.resolve(__dirname, '../..') });
 const mongoose = require('mongoose');
+// No auto-indexing: this is a short-lived cron script, and the long-lived
+// server already builds the indexes. Without this, Mongoose starts a
+// background index build for every model on connect, and the forced exit
+// below kills the connection mid-build, flooding the cron log with
+// "Index build failed" errors.
+mongoose.set('autoIndex', false);
 const { getEntitlement } = require('@librechat/api');
 const { createModels } = require('@librechat/data-schemas');
 const { SkyloomConnection, syncSkyloomForUser } = require('~/server/services/skyloom');
@@ -63,4 +69,12 @@ main()
     console.error('[skyloom-sync] fatal: ' + (err && err.message));
     process.exitCode = 1;
   })
-  .finally(() => mongoose.disconnect().catch(() => undefined));
+  .finally(() => {
+    // Disconnect best-effort, then force exit: the service modules pulled in
+    // above keep event-loop handles (timers/sockets) open after the work is
+    // done, so without an explicit exit Node hangs here forever and the cron
+    // flock stays held (seen 28/11: --check printed then hung 276s+).
+    // The short delay lets pending stdout flush before exiting.
+    mongoose.disconnect().catch(() => undefined);
+    setTimeout(() => process.exit(process.exitCode || 0), 500);
+  });
