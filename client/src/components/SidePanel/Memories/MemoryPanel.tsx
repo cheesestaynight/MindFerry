@@ -155,7 +155,7 @@ export default function MemoryPanel() {
     >
       {/* Sticky header: title, create, filter, partition, usage + toggle */}
       <PanelHeader
-        title={localize('com_ui_memories')}
+        title={localize('com_ui_memory')}
         titleId={headingId}
         action={
           hasCreateAccess && (

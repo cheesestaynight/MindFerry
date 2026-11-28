@@ -277,3 +277,67 @@ export const useLibraryStatsQuery = (
     },
   );
 };
+
+type RaindropStatusResponse = Awaited<ReturnType<typeof dataService.getRaindropStatus>>;
+type RaindropCollectionsResponse = Awaited<ReturnType<typeof dataService.getRaindropCollections>>;
+
+/** Raindrop sync status: connected?, last sync, counts and the library cap. */
+export const useRaindropStatusQuery = (
+  config?: UseQueryOptions<RaindropStatusResponse>,
+): QueryObserverResult<RaindropStatusResponse> => {
+  const queriesEnabled = useRecoilValue<boolean>(store.queriesEnabled);
+  return useQuery<RaindropStatusResponse>(["raindropStatus"], () => dataService.getRaindropStatus(), {
+    refetchOnWindowFocus: false,
+    enabled: queriesEnabled,
+    ...config,
+  });
+};
+
+/** The Raindrop collections, for choosing which ones to sync. */
+export const useRaindropCollectionsQuery = (
+  enabled = true,
+  config?: UseQueryOptions<RaindropCollectionsResponse>,
+): QueryObserverResult<RaindropCollectionsResponse> => {
+  const queriesEnabled = useRecoilValue<boolean>(store.queriesEnabled);
+  return useQuery<RaindropCollectionsResponse>(
+    ["raindropCollections"],
+    () => dataService.getRaindropCollections(),
+    {
+      refetchOnWindowFocus: false,
+      enabled: queriesEnabled && enabled,
+      ...config,
+    },
+  );
+};
+/** The person's stored concierge briefs, newest first. */
+export const useLibraryBriefsQuery = (
+  config?: UseQueryOptions<t.TLibraryBriefListResponse>,
+): QueryObserverResult<t.TLibraryBriefListResponse> => {
+  const queriesEnabled = useRecoilValue<boolean>(store.queriesEnabled);
+  return useQuery<t.TLibraryBriefListResponse>(
+    [QueryKeys.libraryBriefs],
+    () => dataService.getLibraryBriefs(),
+    {
+      refetchOnWindowFocus: false,
+      ...config,
+      enabled: (config?.enabled ?? true) === true && queriesEnabled,
+    },
+  );
+};
+
+/** One stored concierge brief, by id. */
+export const useLibraryBriefQuery = (
+  id: string | undefined,
+  config?: UseQueryOptions<t.TLibraryBriefResponse>,
+): QueryObserverResult<t.TLibraryBriefResponse> => {
+  const queriesEnabled = useRecoilValue<boolean>(store.queriesEnabled);
+  return useQuery<t.TLibraryBriefResponse>(
+    [QueryKeys.libraryBrief, id],
+    () => dataService.getLibraryBrief(id as string),
+    {
+      refetchOnWindowFocus: false,
+      ...config,
+      enabled: (config?.enabled ?? true) === true && queriesEnabled && id != null,
+    },
+  );
+};

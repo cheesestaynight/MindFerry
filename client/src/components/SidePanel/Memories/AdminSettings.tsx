@@ -29,7 +29,7 @@ const AdminSettings = () => {
   return (
     <AdminSettingsDialog
       permissionType={PermissionTypes.MEMORIES}
-      sectionKey="com_ui_memories"
+      sectionKey="com_ui_memory"
       permissions={permissions}
       menuId="memory-role-dropdown"
       mutation={mutation}

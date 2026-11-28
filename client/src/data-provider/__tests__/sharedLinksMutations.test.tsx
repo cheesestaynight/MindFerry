@@ -2,13 +2,24 @@ import React from 'react';
 import { QueryKeys } from 'librechat-data-provider';
 import { act, renderHook } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { TConversation, TSharedLinkGetResponse } from 'librechat-data-provider';
+import type {
+  TConversation,
+  TPublicSharedLinkResponse,
+  TSharedLinkGetResponse,
+} from 'librechat-data-provider';
 import type { InfiniteData } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useCreateSharedLinkMutation, useDeleteSharedLinkMutation } from '../mutations';
+import {
+  useCreateSharedLinkMutation,
+  useDeleteSharedLinkMutation,
+  useDisablePublicSharedLinkMutation,
+  useEnablePublicSharedLinkMutation,
+} from '../mutations';
 
 const mockCreateSharedLink = jest.fn();
 const mockDeleteSharedLink = jest.fn();
+const mockEnablePublicSharedLink = jest.fn();
+const mockDisablePublicSharedLink = jest.fn();
 
 jest.mock('librechat-data-provider', () => {
   const actual = jest.requireActual('librechat-data-provider');
@@ -18,6 +29,8 @@ jest.mock('librechat-data-provider', () => {
       ...actual.dataService,
       createSharedLink: (...args: unknown[]) => mockCreateSharedLink(...args),
       deleteSharedLink: (...args: unknown[]) => mockDeleteSharedLink(...args),
+      enablePublicSharedLink: (...args: unknown[]) => mockEnablePublicSharedLink(...args),
+      disablePublicSharedLink: (...args: unknown[]) => mockDisablePublicSharedLink(...args),
     },
   };
 });
@@ -227,6 +240,85 @@ describe('shared-link mutation cache updates', () => {
     expect(
       queryClient.getQueryData<TSharedLinkGetResponse>([QueryKeys.sharedLinks, 'conversation-1']),
     ).toMatchObject({ shareId: null, success: false });
+    queryClient.clear();
+  });
+});
+describe('B5: public shared-link mutations', () => {
+  it('enables public access and invalidates the shared-link query', async () => {
+    const queryClient = createQueryClient();
+    queryClient.setQueryData<TSharedLinkGetResponse>([QueryKeys.sharedLinks, 'conversation-1'], {
+      shareId: 'share-1',
+      conversationId: 'conversation-1',
+      success: true,
+      isPublic: false,
+      publicEnabledAt: null,
+    });
+    mockEnablePublicSharedLink.mockResolvedValue({
+      shareId: 'share-1',
+      isPublic: true,
+      publicEnabledAt: '2026-11-24T00:00:00.000Z',
+    });
+    const { result } = renderHook(() => useEnablePublicSharedLinkMutation(), {
+      wrapper: createWrapper(queryClient),
+    });
+
+    let data: TPublicSharedLinkResponse | undefined;
+    await act(async () => {
+      data = await result.current.mutateAsync({ shareId: 'share-1' });
+    });
+
+    expect(mockEnablePublicSharedLink).toHaveBeenCalledWith('share-1');
+    expect(data).toMatchObject({ shareId: 'share-1', isPublic: true });
+    expect(
+      queryClient.getQueryState([QueryKeys.sharedLinks, 'conversation-1'])?.isInvalidated,
+    ).toBe(true);
+    queryClient.clear();
+  });
+
+  it('disables public access and invalidates the shared-link query', async () => {
+    const queryClient = createQueryClient();
+    queryClient.setQueryData<TSharedLinkGetResponse>([QueryKeys.sharedLinks, 'conversation-1'], {
+      shareId: 'share-1',
+      conversationId: 'conversation-1',
+      success: true,
+      isPublic: true,
+      publicEnabledAt: '2026-11-24T00:00:00.000Z',
+    });
+    mockDisablePublicSharedLink.mockResolvedValue({
+      shareId: 'share-1',
+      isPublic: false,
+      publicEnabledAt: null,
+    });
+    const { result } = renderHook(() => useDisablePublicSharedLinkMutation(), {
+      wrapper: createWrapper(queryClient),
+    });
+
+    let data: TPublicSharedLinkResponse | undefined;
+    await act(async () => {
+      data = await result.current.mutateAsync({ shareId: 'share-1' });
+    });
+
+    expect(mockDisablePublicSharedLink).toHaveBeenCalledWith('share-1');
+    expect(data).toMatchObject({ shareId: 'share-1', isPublic: false });
+    expect(
+      queryClient.getQueryState([QueryKeys.sharedLinks, 'conversation-1'])?.isInvalidated,
+    ).toBe(true);
+    queryClient.clear();
+  });
+
+  it('requires a share id to enable public access', async () => {
+    const queryClient = createQueryClient();
+    const { result } = renderHook(() => useEnablePublicSharedLinkMutation(), {
+      wrapper: createWrapper(queryClient),
+    });
+
+    await act(async () => {
+      await expect(result.current.mutateAsync({ shareId: '' })).rejects.toThrow(
+        'Share ID is required',
+      );
+    });
+
+    expect(mockEnablePublicSharedLink).not.toHaveBeenCalled();
     queryClient.clear();
   });
 });

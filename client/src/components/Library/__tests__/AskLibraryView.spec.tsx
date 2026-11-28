@@ -80,6 +80,23 @@ describe('AskLibraryView', () => {
     });
   });
 
+  it('uses the default model when there is no open chat', () => {
+    mockConversation = null;
+    renderView();
+
+    fireEvent.change(screen.getByLabelText('com_library_ask_library_topic'), {
+      target: { value: 'sleep' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'com_library_ask_library_start' }));
+
+    expect(mockStart).toHaveBeenCalledWith({
+      mode: 'find',
+      topic: 'sleep',
+      endpoint: 'anthropic',
+      model: 'claude-haiku-4-5-20251001',
+    });
+  });
+
   it('starts catch up and recommend without a topic', () => {
     renderView();
 

@@ -1182,6 +1182,55 @@ export const useDeleteSharedLinkMutation = (
 };
 
 // Add a tag or update tag information (tag, description, position, etc.)
+/**
+ * B5: enable public access for a shared link. The UI must confirm first; the
+ * data-service call always sends { confirm: true }.
+ */
+export const useEnablePublicSharedLinkMutation = (
+  options?: t.MutationOptions<t.TPublicSharedLinkResponse, { shareId: string }>,
+): UseMutationResult<t.TPublicSharedLinkResponse, unknown, { shareId: string }, unknown> => {
+  const queryClient = useQueryClient();
+  const { onSuccess, ..._options } = options || {};
+  return useMutation(
+    ({ shareId }: { shareId: string }) => {
+      if (!shareId) {
+        throw new Error('Share ID is required');
+      }
+      return dataService.enablePublicSharedLink(shareId);
+    },
+    {
+      onSuccess: (_data: t.TPublicSharedLinkResponse, vars, context) => {
+        queryClient.invalidateQueries({ queryKey: [QueryKeys.sharedLinks], exact: false });
+        onSuccess?.(_data, vars, context);
+      },
+      ..._options,
+    },
+  );
+};
+
+/** B5: disable public access for a shared link. */
+export const useDisablePublicSharedLinkMutation = (
+  options?: t.MutationOptions<t.TPublicSharedLinkResponse, { shareId: string }>,
+): UseMutationResult<t.TPublicSharedLinkResponse, unknown, { shareId: string }, unknown> => {
+  const queryClient = useQueryClient();
+  const { onSuccess, ..._options } = options || {};
+  return useMutation(
+    ({ shareId }: { shareId: string }) => {
+      if (!shareId) {
+        throw new Error('Share ID is required');
+      }
+      return dataService.disablePublicSharedLink(shareId);
+    },
+    {
+      onSuccess: (_data: t.TPublicSharedLinkResponse, vars, context) => {
+        queryClient.invalidateQueries({ queryKey: [QueryKeys.sharedLinks], exact: false });
+        onSuccess?.(_data, vars, context);
+      },
+      ..._options,
+    },
+  );
+};
+
 export const useConversationTagMutation = ({
   context,
   tag,

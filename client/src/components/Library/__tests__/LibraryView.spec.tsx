@@ -45,6 +45,17 @@ jest.mock('~/data-provider', () => ({
   useDeleteLibraryDocumentMutation: () => ({ mutate: mockRemove }),
   useBulkUpdateLibraryDocumentsMutation: () => ({ mutate: mockBulkUpdate, isLoading: false }),
   useBulkDeleteLibraryDocumentsMutation: () => ({ mutate: mockBulkRemove, isLoading: false }),
+  // Rendered by LibraryView outside the document list; keep them inert so
+  // the subscription banner, the Raindrop button and the book tools stay
+  // hidden or idle in these tests.
+  useGetBillingSubscription: () => ({ data: undefined }),
+  useLibraryCountQuery: () => ({ data: undefined }),
+  useRaindropStatusQuery: () => ({ data: undefined }),
+  useSyncRaindropMutation: () => ({ mutate: () => {}, isLoading: false }),
+  useExportLibraryHighlightsMutation: () => ({ mutate: () => {}, isLoading: false }),
+  useAddLibraryBookMutation: () => ({ mutate: () => {}, isLoading: false }),
+  useImportLibraryGoodreadsMutation: () => ({ mutate: () => {}, isLoading: false }),
+  useImportLibraryKindleMutation: () => ({ mutate: () => {}, isLoading: false }),
 }));
 jest.mock('@librechat/client', () => ({
   ...mockClient,
@@ -164,6 +175,22 @@ describe('LibraryView: the list', () => {
     renderView();
     expect(screen.getByText('com_library_needs_ocr')).toBeInTheDocument();
     expect(screen.getByText('com_library_truncated')).toBeInTheDocument();
+  });
+  it('flags documents too short for Ask, and only those', () => {
+    mockList = {
+      data: {
+        documents: [
+          doc({ id: 'short', wordCount: 12 }),
+          doc({ id: 'edge', wordCount: 20 }),
+          doc({ id: 'long', wordCount: 500 }),
+        ],
+      },
+      isLoading: false,
+      isError: false,
+    };
+    renderView();
+    expect(screen.getAllByText('Spaced repetition')).toHaveLength(3);
+    expect(screen.getAllByText('com_library_too_short_for_ask')).toHaveLength(1);
   });
 
   it('shows loading, error and empty states', () => {

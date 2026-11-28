@@ -1,4 +1,3 @@
-import { useRecoilValue } from 'recoil';
 import { useNavigate } from 'react-router-dom';
 import { MessageSquarePlus } from 'lucide-react';
 import { Button, Spinner, useToastContext } from '@librechat/client';
@@ -6,9 +5,8 @@ import type { TLibraryKind } from 'librechat-data-provider';
 import { useStartLibraryChatMutation } from '~/data-provider';
 import { NotificationSeverity } from '~/common';
 import { libraryErrorKey } from './errors';
-import { targetOf } from './chatTarget';
+import { useChatTarget } from './chatTarget';
 import { useLocalize } from '~/hooks';
-import store from '~/store';
 
 /** "Ask about this": a new chat that starts from the page, or from a book's current page or chapter. */
 export default function AskButtons({
@@ -23,7 +21,7 @@ export default function AskButtons({
   const localize = useLocalize();
   const navigate = useNavigate();
   const { showToast } = useToastContext();
-  const conversation = useRecoilValue(store.conversationByIndex(0));
+  const chatTarget = useChatTarget();
   const start = useStartLibraryChatMutation({
     onSuccess: ({ conversationId }) => navigate(`/c/${conversationId}`),
     onError: (error) =>
@@ -33,7 +31,7 @@ export default function AskButtons({
       }),
   });
   const ask = (scope: { unitIndex?: number }) =>
-    start.mutate({ id: documentId, ...targetOf(conversation), ...scope });
+    start.mutate({ id: documentId, ...chatTarget, ...scope });
 
   const icon = start.isLoading ? (
     <Spinner className="mr-1.5 h-4 w-4" />

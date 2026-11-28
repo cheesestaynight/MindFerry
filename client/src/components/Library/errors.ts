@@ -32,6 +32,7 @@ const MESSAGES: Record<string, TranslationKeys> = {
   model_required: 'com_library_summary_no_model',
   summary_limit: 'com_library_summary_error_limit',
   insufficient_balance: 'com_library_summary_error_balance',
+  quota_exceeded: 'com_library_quota_exceeded',
   model_unavailable: 'com_library_summary_error_model',
   model_failed: 'com_library_summary_error',
   no_matches: 'com_library_ask_library_no_matches',

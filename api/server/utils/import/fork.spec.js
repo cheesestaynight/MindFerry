@@ -118,6 +118,25 @@ describe('forkConversation', () => {
     bulkSaveMessages.mockResolvedValue(null);
   });
 
+  test('throws a 404 import error when the fork source is not found for the caller', async () => {
+    getConvo.mockResolvedValue(null);
+    let thrown;
+    try {
+      await forkConversation({
+        originalConvoId: 'missing-convo',
+        targetMessageId: '3',
+        requestUserId: 'user1',
+      });
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown?.name).toBe('ConversationImportError');
+    expect(thrown?.statusCode).toBe(404);
+    expect(thrown?.message).toBe('Conversation not found');
+    expect(getMessages).not.toHaveBeenCalled();
+    expect(bulkSaveConvos).not.toHaveBeenCalled();
+  });
+
   test('applies ephemeral retention to forked conversation and messages', async () => {
     await forkConversation({
       originalConvoId: 'abc123',
@@ -486,6 +505,24 @@ describe('duplicateConversation', () => {
     bulkSaveConvos.mockResolvedValue(null);
     bulkSaveMessages.mockResolvedValue(null);
     bulkIncrementTagCounts.mockResolvedValue(null);
+  });
+
+  test('throws a 404 import error when the duplicate source is not found for the caller', async () => {
+    getConvo.mockResolvedValue(null);
+    let thrown;
+    try {
+      await duplicateConversation({
+        userId: 'user1',
+        conversationId: 'missing-convo',
+      });
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown?.name).toBe('ConversationImportError');
+    expect(thrown?.statusCode).toBe(404);
+    expect(thrown?.message).toBe('Conversation not found');
+    expect(getMessages).not.toHaveBeenCalled();
+    expect(bulkSaveConvos).not.toHaveBeenCalled();
   });
 
   test('applies ephemeral retention to duplicated conversation and messages', async () => {

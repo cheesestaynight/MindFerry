@@ -1,5 +1,6 @@
 import LibraryStatsView from './LibraryStatsView';
 import AskLibraryView from './AskLibraryView';
+import BriefView from './BriefView';
 import LibraryGate from './LibraryGate';
 import LibraryView from './LibraryView';
 import ReviewView from './ReviewView';
@@ -33,6 +34,14 @@ export function LibraryAskRoute() {
   return (
     <LibraryGate>
       <AskLibraryView />
+    </LibraryGate>
+  );
+}
+
+export function LibraryBriefRoute() {
+  return (
+    <LibraryGate>
+      <BriefView />
     </LibraryGate>
   );
 }

@@ -49,6 +49,8 @@ import ChangeEmail from '../SettingsTabs/Account/ChangeEmail';
 import { RevokeKeys } from '../SettingsTabs/Data/RevokeKeys';
 import { ClearChats } from '../SettingsTabs/Data/ClearChats';
 import { TokenCredits, AutoRefill } from './BillingControls';
+import { SubscriptionControls } from './SubscriptionControls';
+import { RaindropControls } from './RaindropControls';
 import AdminPanel from '../SettingsTabs/General/AdminPanel';
 import SharedLinks from '../SettingsTabs/Data/SharedLinks';
 import ImageResize from '../SettingsTabs/Chat/ImageResize';
@@ -820,7 +822,23 @@ export const registry: SettingEntry[] = [
     show: (ctx) => ctx.balanceEnabled,
     Component: AutoRefill,
   },
-  // Account · Danger zone
+  {
+  id: 'subscription',
+  tab: ACCOUNT,
+  section: 'billing',
+  labelKey: 'com_ui_settings_label_subscription',
+  show: () => true,
+  Component: SubscriptionControls,
+},
+{
+  id: 'raindrop',
+  tab: ACCOUNT,
+  section: 'billing',
+  labelKey: 'com_ui_settings_label_raindrop',
+  show: () => true,
+  Component: RaindropControls,
+},
+// Account · Danger zone
   {
     id: 'deleteAccount',
     tab: ACCOUNT,

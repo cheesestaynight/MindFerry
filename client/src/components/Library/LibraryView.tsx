@@ -33,6 +33,8 @@ import { NotificationSeverity } from '~/common';
 import { useShortcuts } from './useShortcuts';
 import { useDebounce } from '~/hooks/Input';
 import ExportButtons from './ExportButtons';
+import RaindropSyncButton from './RaindropSyncButton';
+import { SubscriptionBanner } from '~/components/Pricing';
 import { libraryErrorKey } from './errors';
 import PinnedViews from './PinnedViews';
 import BooksTools from './BooksTools';
@@ -46,6 +48,10 @@ import { cn } from '~/utils';
 
 const LOCATIONS: readonly TLibraryLocation[] = ['inbox', 'later', 'archive', 'feed'] as const;
 const PAGE_SIZE = 50;
+
+// Documents with fewer words than this are left out of Ask retrieval. Keep
+// in sync with MIN_ASK_WORD_COUNT in packages/api/src/library/ask.ts.
+const MIN_ASK_WORD_COUNT = 20;
 
 /** Written out so each label key is visible to the unused-key check. */
 const SHORTCUTS = [
@@ -179,6 +185,9 @@ function DocumentRow({
         {document.truncated && (
           <p className="text-text-secondary text-xs">{localize('com_library_truncated')}</p>
         )}
+      {document.wordCount < MIN_ASK_WORD_COUNT && (
+        <p className="text-text-secondary text-xs">{localize('com_library_too_short_for_ask')}</p>
+      )}
       </div>
       <div className="flex shrink-0 items-center gap-1">
         {folders.length > 0 && (
@@ -501,6 +510,7 @@ export default function LibraryView() {
   return (
     <div className="bg-surface-primary h-full w-full overflow-y-auto" data-testid="library-view">
       <div className="mx-auto max-w-5xl px-4 py-6 md:grid md:grid-cols-[12rem_minmax(0,1fr)] md:gap-8">
+        <SubscriptionBanner />
         <nav
           aria-label={localize('com_library_title')}
           className="mb-4 flex flex-col gap-3 md:sticky md:top-6 md:mb-0 md:self-start"
@@ -590,6 +600,9 @@ export default function LibraryView() {
           <Button asChild variant="outline" size="sm" className="md:justify-start">
             <Link to="/library/ask">{localize('com_library_ask_library_link')}</Link>
           </Button>
+      <Button asChild variant="outline" size="sm" className="md:justify-start">
+        <Link to="/library/briefs">{localize('com_library_brief_link')}</Link>
+      </Button>
           <Button asChild variant="outline" size="sm" className="md:justify-start">
             <Link to="/library/stats">{localize('com_library_stats_link')}</Link>
           </Button>
@@ -659,6 +672,7 @@ export default function LibraryView() {
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <ExportButtons />
+  <RaindropSyncButton />
             {!query && (
               <select
                 value={sort}

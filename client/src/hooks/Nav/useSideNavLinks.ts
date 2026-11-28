@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { MCPIcon, OpenAIMinimalIcon } from '@librechat/client';
 import {
-  Bot,
+  Sparkles,
   Brain,
   Bookmark,
   NotebookPen,
@@ -108,9 +108,9 @@ export default function useSideNavLinks({
       endpointsConfig[EModelEndpoint.agents].disableBuilder !== true
     ) {
       links.push({
-        title: 'com_sidepanel_agent_builder',
+        title: 'com_ui_assistants',
         label: '',
-        icon: Bot,
+        icon: Sparkles,
         id: EModelEndpoint.agents,
         Component: AgentPanelSwitch,
       });
@@ -177,7 +177,7 @@ export default function useSideNavLinks({
 
     if (hasAccessToMemories && hasAccessToReadMemories) {
       links.push({
-        title: 'com_ui_memories',
+        title: 'com_ui_memory',
         label: '',
         icon: Brain,
         id: 'memories',
@@ -233,7 +233,16 @@ export default function useSideNavLinks({
       });
     }
 
-    return links;
+  // MindFerry 2026-11-26: the Agents builder was brought back as "Assistants"
+  // (Vincent approved; decision delegated to Kem) and "Memories" was renamed
+  // "Memory". Only Skills and Bookmarks stay hidden: Skills parks with the
+  // builder (Skills only attach to LibreChat agents; /bridge is the agent
+  // system), and Bookmarks stays hidden because the name collides with Raindrop
+  // bookmarks in the Library and the history panel already has a tag filter.
+  // 2026-11-25: Prompts, Memories and Parameters were brought back. Code,
+  // routes and data stay intact.
+  const HIDDEN_PANEL_IDS = ['skills', 'bookmarks'];
+  return links.filter((link) => !HIDDEN_PANEL_IDS.includes(link.id));
   }, [
     endpoint,
     endpointsConfig,

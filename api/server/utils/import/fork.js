@@ -7,6 +7,7 @@ const {
   isTemporaryRecord,
   getAllMessagesUpToParent,
   transferNativeCopyProvenance,
+  ConversationImportError,
 } = require('@librechat/api');
 const { logger, tenantStorage } = require('@librechat/data-schemas');
 const { EModelEndpoint, Constants, ForkOptions } = require('librechat-data-provider');
@@ -84,6 +85,9 @@ async function forkConversation({
 }) {
   try {
     const originalConvo = await getConvo(requestUserId, originalConvoId);
+    if (!originalConvo) {
+      throw new ConversationImportError('Conversation not found', 404);
+    }
     let originalMessages = await getMessages(
       {
         user: requestUserId,
@@ -524,7 +528,7 @@ async function duplicateConversation({
 }) {
   const originalConvo = await getConvo(userId, conversationId);
   if (!originalConvo) {
-    throw new Error('Conversation not found');
+    throw new ConversationImportError('Conversation not found', 404);
   }
 
   const originalMessages = await getMessages(

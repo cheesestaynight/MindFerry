@@ -79,13 +79,30 @@ describe('AskButtons', () => {
     expect(screen.getByRole('button', { name: 'com_library_ask_chapter' })).toBeInTheDocument();
   });
 
-  it('leaves the model to the server when the open chat is an agent', () => {
+  it('uses the default model when the open chat is an agent', () => {
     mockConversation = { endpoint: 'agents', model: 'gpt-x' };
     renderButtons('article');
 
     fireEvent.click(screen.getByRole('button', { name: 'com_library_ask' }));
 
-    expect(mockStart).toHaveBeenCalledWith({ id: 'd1' });
+    expect(mockStart).toHaveBeenCalledWith({
+      id: 'd1',
+      endpoint: 'anthropic',
+      model: 'claude-haiku-4-5-20251001',
+    });
+  });
+
+  it('uses the default model when there is no open chat', () => {
+    mockConversation = null;
+    renderButtons('article');
+
+    fireEvent.click(screen.getByRole('button', { name: 'com_library_ask' }));
+
+    expect(mockStart).toHaveBeenCalledWith({
+      id: 'd1',
+      endpoint: 'anthropic',
+      model: 'claude-haiku-4-5-20251001',
+    });
   });
 
   it('opens the new chat, and explains a failure', () => {

@@ -27,6 +27,7 @@ const {
   resolveAppConfigForUser,
   commitPasswordReset,
 } = require('@librechat/api');
+const { getRegistrationTrial } = require('@librechat/api');
 const {
   findUser,
   findToken,
@@ -427,6 +428,8 @@ const registerUser = async (user, additionalData = {}) => {
       role: isFirstRegisteredUser ? SystemRoles.ADMIN : SystemRoles.USER,
       password: bcrypt.hashSync(password, salt),
       ...trustedAdditionalData,
+    // B4: every new registration gets a 30-day Pro trial (Mongo-only, no Stripe).
+    ...getRegistrationTrial(),
     };
 
     const emailEnabled = checkEmailConfig();

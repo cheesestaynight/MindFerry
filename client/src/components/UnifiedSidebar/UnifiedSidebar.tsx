@@ -24,7 +24,9 @@ import { MyFilesModal } from '~/components/Chat/Input/Files/MyFilesModal';
 import useUnifiedSidebarLinks from '~/hooks/Nav/useUnifiedSidebarLinks';
 import useSidebarToggle from '~/hooks/Nav/useSidebarToggle';
 import LibraryButton from '~/components/Nav/LibraryButton';
+import UpgradeButton from '~/components/Nav/UpgradeButton';
 import useSidebarState from '~/hooks/Nav/useSidebarState';
+import BridgeButton from '~/components/Nav/BridgeButton';
 import { useChatHelpers, useLocalize } from '~/hooks';
 import SidePanelNav from '~/components/SidePanel/Nav';
 import Sidebar from './Sidebar';
@@ -77,24 +79,26 @@ function UnifiedSidebar({
   const links = useUnifiedSidebarLinks();
   const isInsightsRoute = location.pathname.startsWith('/insights');
   const isLibraryRoute = location.pathname.startsWith('/library');
+const isBridgeRoute = location.pathname.startsWith('/bridge');
   /**
-   * The library is a full workspace of its own (a list, a reader, side panels), so the chat panel
-   * starts folded to its icon strip whenever the person comes into it, and the room goes to the
-   * library. Opening the panel again by its own controls unfolds it until they leave and return.
-   * The saved preference is untouched, so the chats come back as they were once outside the library.
+   * The library and the bridge are full workspaces of their own, so the chat panel
+   * starts folded to its icon strip whenever the person comes into either of them, and the room
+   * goes to the library or the bridge. Opening the panel again by its own controls unfolds it
+   * until they leave and return. The saved preference is untouched, so the chats come back as
+   * they were once outside the library or the bridge.
    */
-  const [libraryFolded, setLibraryFolded] = useState(isLibraryRoute);
+  const [libraryFolded, setLibraryFolded] = useState(isLibraryRoute || isBridgeRoute);
   const lastExpanded = useRef(expanded);
   useEffect(() => {
-    setLibraryFolded(isLibraryRoute);
-  }, [isLibraryRoute]);
+    setLibraryFolded(isLibraryRoute || isBridgeRoute);
+  }, [isLibraryRoute, isBridgeRoute]);
   useEffect(() => {
     if (lastExpanded.current !== expanded) {
       lastExpanded.current = expanded;
       setLibraryFolded(false);
     }
   }, [expanded]);
-  const panelExpanded = expanded && !isInsightsRoute && !(isLibraryRoute && libraryFolded);
+  const panelExpanded = expanded && !isInsightsRoute && !((isLibraryRoute || isBridgeRoute) && libraryFolded);
 
   /** The aside's max width is a viewport percentage, so the announced range has to track
    *  the viewport rather than a render-time snapshot of it. */
@@ -280,6 +284,8 @@ function UnifiedSidebar({
           <div className="shrink-0 px-3 pt-2 empty:hidden">
             <AgentMarketplaceButton layout="row" onNavigate={handleCollapse} />
             <LibraryButton layout="row" onNavigate={handleCollapse} />
+          <UpgradeButton layout="row" onNavigate={handleCollapse} />
+            <BridgeButton layout="row" onNavigate={handleCollapse} />
           </div>
           <nav
             id="chat-history-nav"

@@ -1,16 +1,14 @@
 import { useState } from 'react';
-import { useRecoilValue } from 'recoil';
 import { ArrowLeft } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button, Input, Spinner, useToastContext } from '@librechat/client';
 import type { TLibraryAskMode } from 'librechat-data-provider';
 import type { TranslationKeys } from '~/hooks';
-import { useLibraryCountQuery, useStartLibraryAskMutation } from '~/data-provider';
+import { useGetBillingSubscription, useLibraryCountQuery, useStartLibraryAskMutation } from '~/data-provider';
 import { NotificationSeverity } from '~/common';
 import { libraryErrorKey } from './errors';
-import { targetOf } from './chatTarget';
+import { useChatTarget } from './chatTarget';
 import { useLocalize } from '~/hooks';
-import store from '~/store';
 
 const MODES: {
   mode: TLibraryAskMode;
@@ -58,11 +56,13 @@ export default function AskLibraryView() {
   const localize = useLocalize();
   const navigate = useNavigate();
   const { showToast } = useToastContext();
-  const conversation = useRecoilValue(store.conversationByIndex(0));
+  const chatTarget = useChatTarget();
   const count = useLibraryCountQuery();
   const [mode, setMode] = useState<TLibraryAskMode>('find');
   const [topic, setTopic] = useState('');
 
+  const { data: subscription } = useGetBillingSubscription();
+  const proGate = subscription !== undefined && subscription.isPro !== true;
   const start = useStartLibraryAskMutation({
     onSuccess: ({ conversationId }) => navigate(`/c/${conversationId}`),
     onError: (error) =>
@@ -83,7 +83,7 @@ export default function AskLibraryView() {
     start.mutate({
       mode,
       ...(current.needsTopic ? { topic: trimmed } : {}),
-      ...targetOf(conversation),
+      ...chatTarget,
     });
   };
 
@@ -128,7 +128,15 @@ export default function AskLibraryView() {
 
         <p className="text-text-secondary text-sm">{localize(current.hint)}</p>
 
-        <form
+        {proGate && (
+        <p role='status' className='rounded-md bg-amber-100 px-3 py-2 text-sm text-amber-900 dark:bg-amber-900/40 dark:text-amber-100'>
+          {localize('com_billing_ask_pro_only')}{' '}
+          <Link to='/pricing' className='underline'>
+            {localize('com_billing_view_plans')}
+          </Link>
+        </p>
+      )}
+      <form
           className="flex flex-col gap-3"
           onSubmit={(event) => {
             event.preventDefault();
@@ -145,7 +153,7 @@ export default function AskLibraryView() {
             />
           )}
           <div>
-            <Button type="submit" disabled={!ready || start.isLoading}>
+            <Button type="submit" disabled={!ready || start.isLoading || proGate}>
               {start.isLoading && <Spinner className="mr-1.5 h-4 w-4" />}
               {localize('com_library_ask_library_start')}
             </Button>
