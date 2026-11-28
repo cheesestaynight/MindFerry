@@ -47,6 +47,7 @@ const hub = require('./hub');
 const context = require('./context');
 const library = require('./library');
 const raindrop = require('./raindrop');
+const skyloom = require('./skyloom');
 const bridge = require('./bridge');
 const hubWellKnown = require('./hubWellKnown');
 const rum = require('./rum');
@@ -61,6 +62,7 @@ module.exports = {
   context,
   library,
   raindrop,
+  skyloom,
   bridge,
   hubWellKnown,
   slackChannel,

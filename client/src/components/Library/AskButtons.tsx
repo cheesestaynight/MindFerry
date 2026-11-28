@@ -4,8 +4,8 @@ import { Button, Spinner, useToastContext } from '@librechat/client';
 import type { TLibraryKind } from 'librechat-data-provider';
 import { useStartLibraryChatMutation } from '~/data-provider';
 import { NotificationSeverity } from '~/common';
-import { libraryErrorKey } from './errors';
 import { useChatTarget } from './chatTarget';
+import { libraryErrorKey } from './errors';
 import { useLocalize } from '~/hooks';
 
 /** "Ask about this": a new chat that starts from the page, or from a book's current page or chapter. */
@@ -41,7 +41,8 @@ export default function AskButtons({
 
   const unitKey = kind === 'pdf' ? 'com_library_ask_page' : 'com_library_ask_chapter';
 
-  if (kind === 'article') {
+  if (kind === 'article' || kind === 'video') {
+    // A video has no pages or chapters: ask about the whole clip, like an article.
     return (
       <Button
         variant="ghost"

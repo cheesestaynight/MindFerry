@@ -6,8 +6,8 @@ export type LibraryLocation = (typeof LIBRARY_LOCATIONS)[number];
 export const LIBRARY_READING_STATUSES = ['want', 'reading', 'finished', 'dropped'] as const;
 export type LibraryReadingStatus = (typeof LIBRARY_READING_STATUSES)[number];
 
-/** `manual` is a book the person reads somewhere else and only tracks here: it has no text. */
-export const LIBRARY_KINDS = ['article', 'pdf', 'epub', 'manual'] as const;
+/** `manual` is a book the person reads somewhere else and only tracks here: it has no text. `video` is a Skyloom clip synced into the library: its file lives on disk, the document carries the playback path. */
+export const LIBRARY_KINDS = ['article', 'pdf', 'epub', 'manual', 'video'] as const;
 export type LibraryKind = (typeof LIBRARY_KINDS)[number];
 
 export interface ILibraryTocEntry {
@@ -63,12 +63,14 @@ export interface ILibraryDocument extends Document {
   /** The original PDF file is stored (`LibrarySource`), so a page can be shown as the page itself. */
   hasSource?: boolean;
   source?: {
-    provider?: 'raindrop';
+    provider?: 'raindrop' | 'skyloom';
     externalId?: string;
     collectionId?: number;
     collection?: string;
     lastUpdate?: Date;
     highlights?: Array<{ text?: string; note?: string; color?: string; createdAt?: Date }>;
+    /** Skyloom only: path of the clip file under the video directory, e.g. `<userId>/<runId>/videos/001.mp4`. The playback URL is derived from the document id (`/api/library/documents/:id/media`); the bytes never go into MongoDB. */
+    mediaPath?: string;
   };
   location: LibraryLocation;
   /** Where the person is with it, like a Goodreads shelf. Unset until they say, or start reading it. */
@@ -128,21 +130,22 @@ const libraryDocumentSchema: Schema<ILibraryDocument> = new Schema(
     needsOcr: { type: Boolean },
     truncated: { type: Boolean },
     hasSource: { type: Boolean },
-  source: {
-    provider: { type: String, enum: ['raindrop'] },
-    externalId: { type: String },
-    collectionId: { type: Number },
-    collection: { type: String },
-    lastUpdate: { type: Date },
-    highlights: [
-      {
-        text: { type: String },
-        note: { type: String },
-        color: { type: String },
-        createdAt: { type: Date },
-      },
-    ],
-  },
+    source: {
+      provider: { type: String, enum: ['raindrop', 'skyloom'] },
+      externalId: { type: String },
+      collectionId: { type: Number },
+      collection: { type: String },
+      lastUpdate: { type: Date },
+      highlights: [
+        {
+          text: { type: String },
+          note: { type: String },
+          color: { type: String },
+          createdAt: { type: Date },
+        },
+      ],
+      mediaPath: { type: String },
+    },
     location: { type: String, enum: LIBRARY_LOCATIONS, required: true, default: 'inbox' },
     readingStatus: { type: String, enum: LIBRARY_READING_STATUSES },
     rating: { type: Number, min: 1, max: 5 },

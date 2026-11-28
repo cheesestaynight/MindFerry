@@ -46,17 +46,18 @@ import { DeleteCache } from '../SettingsTabs/Data/DeleteCache';
 import { ManageFiles } from '../SettingsTabs/Data/ManageFiles';
 import { smoothStreamingAtom } from '~/store/smoothStreaming';
 import ChangeEmail from '../SettingsTabs/Account/ChangeEmail';
+import { SubscriptionControls } from './SubscriptionControls';
 import { RevokeKeys } from '../SettingsTabs/Data/RevokeKeys';
 import { ClearChats } from '../SettingsTabs/Data/ClearChats';
 import { TokenCredits, AutoRefill } from './BillingControls';
-import { SubscriptionControls } from './SubscriptionControls';
-import { RaindropControls } from './RaindropControls';
 import AdminPanel from '../SettingsTabs/General/AdminPanel';
 import SharedLinks from '../SettingsTabs/Data/SharedLinks';
 import ImageResize from '../SettingsTabs/Chat/ImageResize';
 import Passkeys from '../SettingsTabs/Account/Passkeys';
 import { showThinkingAtom } from '~/store/showThinking';
 import ProviderKeys from '../SettingsTabs/ProviderKeys';
+import { RaindropControls } from './RaindropControls';
+import { SkyloomControls } from './SkyloomControls';
 import { autoScrollAtom } from '~/store/autoScroll';
 import Avatar from '../SettingsTabs/Account/Avatar';
 import CodeEnvironments from './CodeEnvironments';
@@ -823,22 +824,30 @@ export const registry: SettingEntry[] = [
     Component: AutoRefill,
   },
   {
-  id: 'subscription',
-  tab: ACCOUNT,
-  section: 'billing',
-  labelKey: 'com_ui_settings_label_subscription',
-  show: () => true,
-  Component: SubscriptionControls,
-},
-{
-  id: 'raindrop',
-  tab: ACCOUNT,
-  section: 'billing',
-  labelKey: 'com_ui_settings_label_raindrop',
-  show: () => true,
-  Component: RaindropControls,
-},
-// Account · Danger zone
+    id: 'subscription',
+    tab: ACCOUNT,
+    section: 'billing',
+    labelKey: 'com_ui_settings_label_subscription',
+    show: () => true,
+    Component: SubscriptionControls,
+  },
+  {
+    id: 'raindrop',
+    tab: ACCOUNT,
+    section: 'billing',
+    labelKey: 'com_ui_settings_label_raindrop',
+    show: () => true,
+    Component: RaindropControls,
+  },
+  {
+    id: 'skyloom',
+    tab: ACCOUNT,
+    section: 'billing',
+    labelKey: 'com_ui_settings_label_skyloom',
+    show: () => true,
+    Component: SkyloomControls,
+  },
+  // Account · Danger zone
   {
     id: 'deleteAccount',
     tab: ACCOUNT,

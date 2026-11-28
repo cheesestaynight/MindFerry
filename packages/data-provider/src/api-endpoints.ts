@@ -56,6 +56,11 @@ export const raindropSyncNow = () => `${BASE_URL}/api/raindrop/sync-now`;
 export const raindropCollections = () => `${BASE_URL}/api/raindrop/collections`;
 export const raindropDisconnect = () => `${BASE_URL}/api/raindrop/disconnect`;
 
+export const skyloomConnect = () => `${BASE_URL}/api/skyloom/connect`;
+export const skyloomStatus = () => `${BASE_URL}/api/skyloom/status`;
+export const skyloomSyncNow = () => `${BASE_URL}/api/skyloom/sync-now`;
+export const skyloomDisconnect = () => `${BASE_URL}/api/skyloom/disconnect`;
+
 export const userPlugins = () => `${BASE_URL}/api/user/plugins`;
 
 export const deleteUser = () => `${BASE_URL}/api/user/delete`;
@@ -229,6 +234,9 @@ export const libraryUnitText = (id: string, index: number) =>
 
 export const librarySource = (id: string) =>
   `${BASE_URL}/api/library/documents/${encodeURIComponent(id)}/source`;
+
+export const libraryMedia = (id: string) =>
+  `${BASE_URL}/api/library/documents/${encodeURIComponent(id)}/media`;
 
 export const libraryProgress = (id: string) =>
   `${BASE_URL}/api/library/documents/${encodeURIComponent(id)}/progress`;
