@@ -28,7 +28,7 @@ const AdminSettings = () => {
   return (
     <AdminSettingsDialog
       permissionType={PermissionTypes.AGENTS}
-      sectionKey="com_ui_agents"
+      sectionKey="com_ui_assistants"
       permissions={permissions}
       menuId="agent-role-dropdown"
       mutation={mutation}

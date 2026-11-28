@@ -19,9 +19,11 @@ const {
   libraryBrowseLimiter,
   librarySaveLimiter,
   librarySummaryLimiter,
+  libraryBriefLimiter,
   LIBRARY_MAX_UPLOAD_BYTES,
 } = require('@librechat/api');
 const { configMiddleware, requireJwtAuth } = require('~/server/middleware');
+const { requirePro, requireLibraryCap } = require('@librechat/api');
 const { importHubConversation } = require('~/server/utils/import/hub');
 const db = require('~/models');
 
@@ -146,7 +148,7 @@ function handleTextUpload(req, res, next) {
   });
 }
 
-router.post('/documents', ...save, handlers.save);
+router.post('/documents', ...save, requireLibraryCap, handlers.save);
 router.post(
   '/clip',
   apiKeyMiddleware,
@@ -214,22 +216,24 @@ router.post(
   handlers.receiveEmail,
 );
 router.get('/inbox', ...browse, handlers.getInbox);
-router.post('/inbox', ...browse, handlers.rotateInbox);
+router.post('/inbox', ...browse, requirePro('newsletter'), handlers.rotateInbox);
 router.delete('/inbox', ...browse, handlers.deleteInbox);
 router.post(
   '/uploads',
   requireJwtAuth,
   configMiddleware,
   librarySaveLimiter,
+  requireLibraryCap,
   handleUpload,
   handlers.upload,
 );
-router.post('/books', ...save, handlers.addBook);
+router.post('/books', ...save, requireLibraryCap, handlers.addBook);
 router.post(
   '/import/goodreads',
   requireJwtAuth,
   configMiddleware,
   librarySaveLimiter,
+  requireLibraryCap,
   handleTextUpload,
   handlers.importGoodreads,
 );
@@ -238,11 +242,12 @@ router.post(
   requireJwtAuth,
   configMiddleware,
   librarySaveLimiter,
+  requireLibraryCap,
   handleTextUpload,
   handlers.importKindle,
 );
 router.post('/feeds/preview', ...save, handlers.previewFeed);
-router.get('/export', ...browse, handlers.exportHighlights);
+router.get('/export', ...browse, requirePro('export'), handlers.exportHighlights);
 router.get('/review', ...browse, handlers.dailyReview);
 router.post('/review/:id', ...browse, handlers.reviewHighlight);
 router.get('/stats', ...browse, handlers.readingStats);
@@ -255,7 +260,10 @@ router.put('/documents/:id/share', ...browse, handlers.setShare);
 router.delete('/documents/:id/share', ...browse, handlers.deleteShare);
 router.post('/documents/:id/chat', ...browse, handlers.chat);
 router.post('/documents/:id/summary', ...save, librarySummaryLimiter, handlers.summarize);
-router.post('/ask', ...browse, handlers.ask);
+router.post('/ask', ...browse, requirePro('askLibrary'), handlers.ask);
+router.post('/briefs', ...save, libraryBriefLimiter, handlers.brief);
+router.get('/briefs', ...browse, handlers.listBriefs);
+router.get('/briefs/:id', ...browse, handlers.getBrief);
 router.get('/count', ...browse, handlers.count);
 router.get('/folders', ...browse, handlers.listFolders);
 router.post('/folders', ...browse, handlers.createFolder);

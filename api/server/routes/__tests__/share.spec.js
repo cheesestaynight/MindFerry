@@ -4,6 +4,46 @@ const mongoose = require('mongoose');
 
 const mockGetSharedLinkExpiration = jest.fn();
 const mockGrantCreationPermissions = jest.fn();
+const mockResolvePublicLinkPolicy = jest.fn(() => ({
+  defaultPublic: false,
+  requireConfirmation: true,
+  maxEnablesPerHour: 10,
+  windowMs: 60 * 60 * 1000,
+}));
+const mockAssertPublicLinkConfirmation = jest.fn((body, policy) => {
+  if (!policy.requireConfirmation) {
+    return null;
+  }
+  if (body?.confirm === true) {
+    return null;
+  }
+  return {
+    status: 400,
+    code: 'PUBLIC_LINK_CONFIRMATION_REQUIRED',
+    message: 'Making a shared link public requires explicit confirmation.',
+  };
+});
+const mockAssertPublicLinkRateLimit = jest.fn(
+  (enabledCount, policy, now = new Date(), oldestEnabledAt) => {
+    if (policy.maxEnablesPerHour <= 0 || enabledCount < policy.maxEnablesPerHour) {
+      return null;
+    }
+    const retryAfterSeconds = oldestEnabledAt
+      ? Math.max(1, Math.ceil((oldestEnabledAt.getTime() + policy.windowMs - now.getTime()) / 1000))
+      : Math.ceil(policy.windowMs / 1000);
+    return {
+      status: 429,
+      code: 'PUBLIC_LINK_RATE_LIMIT',
+      message: `Public link limit reached: at most ${policy.maxEnablesPerHour} public links can be enabled per hour per user. Try again later.`,
+      retryAfterSeconds,
+    };
+  },
+);
+const mockGetPublicLinkRateLimitWindowStart = jest.fn(
+  (now, policy) => new Date(now.getTime() - policy.windowMs),
+);
+const mockGrantPublicLinkAccess = jest.fn();
+const mockRevokePublicLinkAccess = jest.fn();
 const mockUpdateSharedLinkPermissionsExpiration = jest.fn();
 const mockRecordShareLinkRejection = jest.fn();
 const mockSharedLinksAccess = jest.fn((_req, _res, next) => next());
@@ -87,6 +127,12 @@ jest.mock('@librechat/api', () => ({
   isEnabled: jest.fn(() => true),
   generateCheckAccess: jest.fn(() => mockSharedLinksAccess),
   grantCreationPermissions: (...args) => mockGrantCreationPermissions(...args),
+  resolvePublicLinkPolicy: (...args) => mockResolvePublicLinkPolicy(...args),
+  assertPublicLinkConfirmation: (...args) => mockAssertPublicLinkConfirmation(...args),
+  assertPublicLinkRateLimit: (...args) => mockAssertPublicLinkRateLimit(...args),
+  getPublicLinkRateLimitWindowStart: (...args) => mockGetPublicLinkRateLimitWindowStart(...args),
+  grantPublicLinkAccess: (...args) => mockGrantPublicLinkAccess(...args),
+  revokePublicLinkAccess: (...args) => mockRevokePublicLinkAccess(...args),
   updateSharedLinkPermissionsExpiration: (...args) =>
     mockUpdateSharedLinkPermissionsExpiration(...args),
   ensureLinkPermissions: jest.fn(),
@@ -174,6 +220,9 @@ jest.mock('~/models', () => ({
   deleteSharedLink: jest.fn(),
   getSharedLinks: jest.fn(),
   getSharedLink: jest.fn(),
+  getSharedLinkByShareId: jest.fn(),
+  countPublicLinkEnables: jest.fn(),
+  setSharedLinkPublicVisibility: jest.fn(),
   getSharedLinkFile: jest.fn(),
   backfillSharedLinkFiles: jest.fn(),
   getMessages: jest.fn(),
@@ -233,6 +282,12 @@ const {
   deleteSharedLinkWithCleanup,
   isFileSnapshotEnabled,
   isFileSnapshotKillSwitchActive,
+  resolvePublicLinkPolicy,
+  assertPublicLinkConfirmation,
+  assertPublicLinkRateLimit,
+  getPublicLinkRateLimitWindowStart,
+  grantPublicLinkAccess,
+  revokePublicLinkAccess,
 } = require('@librechat/api');
 const {
   getFiles,
@@ -242,6 +297,10 @@ const {
   updateSharedLink,
   getSharedLinks,
   getSharedLinkFile,
+  getSharedLink,
+  getSharedLinkByShareId,
+  countPublicLinkEnables,
+  setSharedLinkPublicVisibility,
   backfillSharedLinkFiles,
   getRoleByName,
 } = require('~/models');
@@ -338,6 +397,20 @@ describe('share routes', () => {
       },
     });
     mockGrantCreationPermissions.mockResolvedValue(undefined);
+    mockGrantPublicLinkAccess.mockResolvedValue(undefined);
+    mockRevokePublicLinkAccess.mockResolvedValue(undefined);
+    getSharedLinkByShareId.mockResolvedValue(null);
+    countPublicLinkEnables.mockResolvedValue(0);
+    setSharedLinkPublicVisibility.mockImplementation(
+      async (shareId, userId, isPublic, publicEnabledAt) => ({
+        _id: 'link-123',
+        shareId,
+        conversationId: 'convo-123',
+        isPublic,
+        publicEnabledAt: isPublic ? (publicEnabledAt ?? new Date()) : null,
+        expiredAt: null,
+      }),
+    );
   });
 
   it('serves shared startup config after shared-link access is granted', async () => {
@@ -815,7 +888,7 @@ describe('share routes', () => {
     expect(mockGrantCreationPermissions).toHaveBeenCalledWith(
       'link-123',
       'user-123',
-      true,
+      false, // B5: new links are private by default
       new Date('2030-01-01T00:00:00.000Z'),
     );
     expect(mockSharedLinksAccess).toHaveBeenCalled();
@@ -1270,6 +1343,197 @@ describe('share routes', () => {
     expect(mockSharedLinksAccess).toHaveBeenCalled();
   });
 
+  describe('B5: public links default OFF', () => {
+    const privateShare = {
+      _id: 'link-123',
+      shareId: 'share-123',
+      conversationId: 'convo-123',
+      isPublic: false,
+      publicEnabledAt: null,
+      expiredAt: null,
+    };
+    const publicShare = {
+      ...privateShare,
+      isPublic: true,
+      publicEnabledAt: new Date('2026-11-24T00:00:00.000Z'),
+    };
+
+    it('creates a private link by default even for roles with SHARE_PUBLIC', async () => {
+      createSharedLink.mockResolvedValue({ _id: 'link-123', shareId: 'share-123' });
+
+      const response = await request(buildApp())
+        .post('/api/share/convo-123')
+        .send({ targetMessageId: 'msg-123' });
+
+      expect(response.status).toBe(200);
+      expect(response.body).toMatchObject({ isPublic: false, publicEnabledAt: null });
+      expect(mockGrantCreationPermissions.mock.calls[0][2]).toBe(false);
+      expect(setSharedLinkPublicVisibility).not.toHaveBeenCalled();
+    });
+
+    it('creates a public link when the policy opts into defaultPublic', async () => {
+      mockResolvePublicLinkPolicy.mockReturnValueOnce({
+        defaultPublic: true,
+        requireConfirmation: true,
+        maxEnablesPerHour: 10,
+        windowMs: 60 * 60 * 1000,
+      });
+      createSharedLink.mockResolvedValue({ _id: 'link-123', shareId: 'share-123' });
+
+      const response = await request(buildApp())
+        .post('/api/share/convo-123')
+        .send({ targetMessageId: 'msg-123' });
+
+      expect(response.status).toBe(200);
+      expect(response.body).toMatchObject({ isPublic: true });
+      expect(response.body.publicEnabledAt).toEqual(expect.any(String));
+      expect(mockGrantCreationPermissions.mock.calls[0][2]).toBe(true);
+      expect(setSharedLinkPublicVisibility).toHaveBeenCalledWith(
+        'share-123',
+        'user-123',
+        true,
+        expect.any(Date),
+      );
+    });
+
+    it('reports isPublic and publicEnabledAt from GET /link', async () => {
+      getSharedLink.mockResolvedValue({
+        _id: 'link-123',
+        success: true,
+        shareId: 'share-123',
+        targetMessageId: 'msg-123',
+        snapshotFiles: true,
+        isPublic: true,
+        publicEnabledAt: new Date('2026-11-24T00:00:00.000Z'),
+      });
+
+      const response = await request(buildApp()).get('/api/share/link/convo-123');
+
+      expect(response.status).toBe(200);
+      expect(response.body).toMatchObject({
+        shareId: 'share-123',
+        isPublic: true,
+        publicEnabledAt: '2026-11-24T00:00:00.000Z',
+      });
+    });
+
+    it('requires an explicit confirmation to enable a public link', async () => {
+      getSharedLinkByShareId.mockResolvedValue(privateShare);
+
+      const denied = await request(buildApp()).post('/api/share/share-123/public').send({});
+
+      expect(denied.status).toBe(400);
+      expect(denied.body).toMatchObject({ code: 'PUBLIC_LINK_CONFIRMATION_REQUIRED' });
+      expect(setSharedLinkPublicVisibility).not.toHaveBeenCalled();
+      expect(mockGrantPublicLinkAccess).not.toHaveBeenCalled();
+
+      const allowed = await request(buildApp())
+        .post('/api/share/share-123/public')
+        .send({ confirm: true });
+
+      expect(allowed.status).toBe(200);
+      expect(allowed.body).toMatchObject({ shareId: 'share-123', isPublic: true });
+      expect(allowed.body.publicEnabledAt).toEqual(expect.any(String));
+      expect(setSharedLinkPublicVisibility).toHaveBeenCalledWith(
+        'share-123',
+        'user-123',
+        true,
+        expect.any(Date),
+      );
+      expect(mockGrantPublicLinkAccess).toHaveBeenCalledWith({
+        sharedLinkId: 'link-123',
+        userId: 'user-123',
+        expiredAt: null,
+      });
+    });
+
+    it('forbids enabling a public link without the SHARE_PUBLIC role', async () => {
+      getSharedLinkByShareId.mockResolvedValue(privateShare);
+      getRoleByName.mockResolvedValueOnce({
+        permissions: { SHARED_LINKS: {} },
+      });
+
+      const response = await request(buildApp())
+        .post('/api/share/share-123/public')
+        .send({ confirm: true });
+
+      expect(response.status).toBe(403);
+      expect(setSharedLinkPublicVisibility).not.toHaveBeenCalled();
+    });
+
+    it('returns 404 when enabling a link that is not yours', async () => {
+      getSharedLinkByShareId.mockResolvedValue(null);
+
+      const response = await request(buildApp())
+        .post('/api/share/share-123/public')
+        .send({ confirm: true });
+
+      expect(response.status).toBe(404);
+      expect(setSharedLinkPublicVisibility).not.toHaveBeenCalled();
+    });
+
+    it('returns the current state for an already public link without counting', async () => {
+      getSharedLinkByShareId.mockResolvedValue(publicShare);
+
+      const response = await request(buildApp())
+        .post('/api/share/share-123/public')
+        .send({ confirm: true });
+
+      expect(response.status).toBe(200);
+      expect(response.body).toMatchObject({
+        shareId: 'share-123',
+        isPublic: true,
+        publicEnabledAt: '2026-11-24T00:00:00.000Z',
+      });
+      expect(countPublicLinkEnables).not.toHaveBeenCalled();
+      expect(setSharedLinkPublicVisibility).not.toHaveBeenCalled();
+    });
+
+    it('blocks the 11th public-link enable in the rolling hour', async () => {
+      getSharedLinkByShareId.mockResolvedValue(privateShare);
+      countPublicLinkEnables.mockResolvedValueOnce(10);
+
+      const response = await request(buildApp())
+        .post('/api/share/share-123/public')
+        .send({ confirm: true });
+
+      expect(response.status).toBe(429);
+      expect(response.body).toMatchObject({ code: 'PUBLIC_LINK_RATE_LIMIT' });
+      expect(response.headers['retry-after']).toBe('3600');
+      expect(setSharedLinkPublicVisibility).not.toHaveBeenCalled();
+      expect(mockGrantPublicLinkAccess).not.toHaveBeenCalled();
+    });
+
+    it('disables a public link and revokes the PUBLIC grant', async () => {
+      getSharedLinkByShareId.mockResolvedValue(publicShare);
+
+      const response = await request(buildApp()).delete('/api/share/share-123/public');
+
+      expect(response.status).toBe(200);
+      expect(response.body).toMatchObject({ shareId: 'share-123', isPublic: false });
+      expect(setSharedLinkPublicVisibility).toHaveBeenCalledWith('share-123', 'user-123', false);
+      expect(mockRevokePublicLinkAccess).toHaveBeenCalledWith('link-123', 'user-123');
+    });
+
+    it('disabling a private link is a no-op success', async () => {
+      getSharedLinkByShareId.mockResolvedValue(privateShare);
+
+      const response = await request(buildApp()).delete('/api/share/share-123/public');
+
+      expect(response.status).toBe(200);
+      expect(response.body).toMatchObject({ shareId: 'share-123', isPublic: false });
+      expect(setSharedLinkPublicVisibility).not.toHaveBeenCalled();
+      expect(mockRevokePublicLinkAccess).not.toHaveBeenCalled();
+    });
+
+    it('returns 404 when disabling a link that is not yours', async () => {
+      getSharedLinkByShareId.mockResolvedValue(null);
+
+      const response = await request(buildApp()).delete('/api/share/share-123/public');
+
+      expect(response.status).toBe(404);
+    });
+  });
   it('gates updates on the CREATE permission so revoking it stops link updates', async () => {
     mockSharedLinksAccess.mockImplementationOnce((_req, res) =>
       res.status(403).json({ message: 'Forbidden' }),

@@ -48,6 +48,8 @@ import { createAgentApiKeyMethods, type AgentApiKeyMethods } from './agentApiKey
 /* Context Hub */
 import { createHubMethods, type HubMethods } from './hub';
 import { createLibraryMethods, type LibraryMethods } from './library';
+import { createBridgeMethods, type BridgeMethods } from './bridge';
+import { createBridgeApprovalMethods, type BridgeApprovalMethods } from './bridgeApproval';
 /* MCP Servers */
 import { createMCPServerMethods, type MCPServerMethods } from './mcpServer';
 import { createCodeEnvironmentMethods, type CodeEnvironmentMethods } from './codeEnvironment';
@@ -295,6 +297,8 @@ export type AllMethods = ToolApprovalGrantStorage &
   AgentQueuedTurnMethods &
   HubMethods &
   LibraryMethods &
+  BridgeMethods &
+  BridgeApprovalMethods &
   ScheduleMCPConsentStorage &
   ScheduleMethods &
   AgentMethods &
@@ -507,6 +511,8 @@ export function createMethods(
     ...createAgentApiKeyMethods(mongoose),
     ...createHubMethods(mongoose),
     ...createLibraryMethods(mongoose),
+    ...createBridgeMethods(mongoose),
+    ...createBridgeApprovalMethods(mongoose),
     ...createMCPServerMethods(mongoose),
     ...createCodeEnvironmentMethods(mongoose),
     ...createAccessRoleMethods(mongoose),
@@ -580,6 +586,8 @@ export type {
   AgentApiKeyMethods,
   HubMethods,
   LibraryMethods,
+  BridgeMethods,
+  BridgeApprovalMethods,
   MCPServerMethods,
   CodeEnvironmentMethods,
   UserGroupMethods,

@@ -153,6 +153,20 @@ export interface GetShareLinkResult {
   targetMessageId?: string;
   snapshotFiles?: boolean;
   success: boolean;
+  /** B5: whether the link is public (owner explicitly enabled it). */
+  isPublic?: boolean;
+  /** B5: when the link was made public; null when private. */
+  publicEnabledAt?: Date | null;
+}
+
+/** B5: result of looking up a shared link by its share id, or of changing its public visibility. */
+export interface SharedLinkVisibilityResult {
+  _id?: string;
+  shareId: string | null;
+  conversationId?: string;
+  isPublic: boolean;
+  publicEnabledAt: Date | null;
+  expiredAt: Date | null;
 }
 
 export interface DeleteAllSharesResult {

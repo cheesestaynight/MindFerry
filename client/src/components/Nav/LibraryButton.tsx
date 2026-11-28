@@ -1,5 +1,5 @@
 import { Library } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Button, TooltipAnchor } from '@librechat/client';
 import { useGetStartupConfig } from '~/data-provider';
 import { useLocalize } from '~/hooks';
@@ -21,6 +21,8 @@ export default function LibraryButton({
 }: LibraryButtonProps) {
   const localize = useLocalize();
   const { data: startupConfig } = useGetStartupConfig();
+  const { pathname } = useLocation();
+  const isActive = pathname.startsWith('/library');
 
   if (startupConfig?.libraryEnabled !== true) {
     return null;
@@ -32,7 +34,12 @@ export default function LibraryButton({
       asChild
       variant="ghost"
       size={isRow ? 'row' : 'icon'}
-      className={cn('shrink-0', isRow ? 'w-full justify-start' : 'h-9 w-9')}
+      aria-pressed={isActive}
+    className={cn(
+      'shrink-0',
+      isActive ? 'bg-surface-active-alt text-text-primary' : 'text-text-secondary',
+      isRow ? 'w-full justify-start' : 'h-9 w-9',
+    )}
     >
       <Link
         to="/library"
@@ -45,7 +52,7 @@ export default function LibraryButton({
           onNavigate?.();
         }}
       >
-        <Library className="text-text-primary h-5 w-5 shrink-0" aria-hidden="true" />
+        <Library className="h-5 w-5 shrink-0" aria-hidden="true" />
         {isRow && (
           <span className="text-text-primary min-w-0 truncate text-sm font-medium">
             {localize('com_library_nav')}

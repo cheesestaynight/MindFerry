@@ -13,10 +13,12 @@ import { createSkillSyncStatusModel } from './skillSyncStatus';
 import { createConversationTagModel } from './conversationTag';
 import { createCodeEnvironmentModel } from './codeEnvironment';
 import { createLibraryDocumentModel } from './libraryDocument';
+import { createLibraryBriefModel } from './libraryBrief';
 import { createLibraryProgressModel } from './libraryProgress';
 import { createLibraryResourceModel } from './libraryResource';
 import { createHubOAuthClientModel } from './hubOAuthClient';
 import { createLibrarySessionModel } from './librarySession';
+import { createBridgeProposalModel } from './bridgeProposal';
 import { createAgentCategoryModel } from './agentCategory';
 import { createLibrarySourceModel } from './librarySource';
 import { createLibraryFolderModel } from './libraryFolder';
@@ -30,10 +32,13 @@ import { createPromptGroupModel } from './promptGroup';
 import { createSystemGrantModel } from './systemGrant';
 import { createLibraryUnitModel } from './libraryUnit';
 import { createLibraryFeedModel } from './libraryFeed';
+import { createBridgeAuditModel } from './bridgeAudit';
+import { createBridgeRoleModel } from './bridgeRole';
 import { createPluginAuthModel } from './pluginAuth';
 import { createSharedLinkModel } from './sharedLink';
 import { createAccessRoleModel } from './accessRole';
 import { createToolFavoriteModel } from './favorite';
+import { createBridgeRunModel } from './bridgeRun';
 import { createHubThreadModel } from './hubThread';
 import { createMCPServerModel } from './mcpServer';
 import { createAssistantModel } from './assistant';
@@ -46,6 +51,7 @@ import { createHubNoteModel } from './hubNote';
 import { createSessionModel } from './session';
 import { createPasskeyModel } from './passkey';
 import { createBalanceModel } from './balance';
+import { createStripeEventModel } from './stripeEvent';
 import { createMessageModel } from './message';
 import { createActionModel } from './action';
 import { createBannerModel } from './banner';
@@ -73,6 +79,7 @@ export function createModels(mongoose: typeof import('mongoose')): {
   Session: ReturnType<typeof createSessionModel>;
   Passkey: ReturnType<typeof createPasskeyModel>;
   Balance: ReturnType<typeof createBalanceModel>;
+  StripeEvent: ReturnType<typeof createStripeEventModel>;
   Conversation: ReturnType<typeof createConversationModel>;
   ChatProject: ReturnType<typeof createChatProjectModel>;
   CodeEnvironment: ReturnType<typeof createCodeEnvironmentModel>;
@@ -83,6 +90,7 @@ export function createModels(mongoose: typeof import('mongoose')): {
   HubNote: ReturnType<typeof createHubNoteModel>;
   HubOAuthClient: ReturnType<typeof createHubOAuthClientModel>;
   LibraryDocument: ReturnType<typeof createLibraryDocumentModel>;
+  LibraryBrief: ReturnType<typeof createLibraryBriefModel>;
   LibraryHighlight: ReturnType<typeof createLibraryHighlightModel>;
   LibraryProgress: ReturnType<typeof createLibraryProgressModel>;
   LibraryUnit: ReturnType<typeof createLibraryUnitModel>;
@@ -94,6 +102,10 @@ export function createModels(mongoose: typeof import('mongoose')): {
   LibraryView: ReturnType<typeof createLibraryViewModel>;
   LibraryShare: ReturnType<typeof createLibraryShareModel>;
   LibrarySession: ReturnType<typeof createLibrarySessionModel>;
+  BridgeRole: ReturnType<typeof createBridgeRoleModel>;
+  BridgeRun: ReturnType<typeof createBridgeRunModel>;
+  BridgeProposal: ReturnType<typeof createBridgeProposalModel>;
+  BridgeAudit: ReturnType<typeof createBridgeAuditModel>;
   AgentCategory: ReturnType<typeof createAgentCategoryModel>;
   MCPServer: ReturnType<typeof createMCPServerModel>;
   Role: ReturnType<typeof createRoleModel>;
@@ -139,6 +151,7 @@ export function createModels(mongoose: typeof import('mongoose')): {
     Session: createSessionModel(mongoose),
     Passkey: createPasskeyModel(mongoose),
     Balance: createBalanceModel(mongoose),
+    StripeEvent: createStripeEventModel(mongoose),
     Conversation: createConversationModel(mongoose),
     ChatProject: createChatProjectModel(mongoose),
     CodeEnvironment: createCodeEnvironmentModel(mongoose),
@@ -149,6 +162,7 @@ export function createModels(mongoose: typeof import('mongoose')): {
     HubNote: createHubNoteModel(mongoose),
     HubOAuthClient: createHubOAuthClientModel(mongoose),
     LibraryDocument: createLibraryDocumentModel(mongoose),
+  LibraryBrief: createLibraryBriefModel(mongoose),
     LibraryHighlight: createLibraryHighlightModel(mongoose),
     LibraryProgress: createLibraryProgressModel(mongoose),
     LibraryUnit: createLibraryUnitModel(mongoose),
@@ -160,6 +174,10 @@ export function createModels(mongoose: typeof import('mongoose')): {
     LibraryView: createLibraryViewModel(mongoose),
     LibraryShare: createLibraryShareModel(mongoose),
     LibrarySession: createLibrarySessionModel(mongoose),
+    BridgeRole: createBridgeRoleModel(mongoose),
+    BridgeRun: createBridgeRunModel(mongoose),
+    BridgeProposal: createBridgeProposalModel(mongoose),
+    BridgeAudit: createBridgeAuditModel(mongoose),
     AgentCategory: createAgentCategoryModel(mongoose),
     MCPServer: createMCPServerModel(mongoose),
     Role: createRoleModel(mongoose),

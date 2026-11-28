@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { Copy, Mail } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { Button, Input, Spinner, useToastContext } from '@librechat/client';
 import {
   useDeleteLibraryInboxMutation,
   useLibraryInboxQuery,
+  useGetBillingSubscription,
   useRotateLibraryInboxMutation,
 } from '~/data-provider';
 import { NotificationSeverity } from '~/common';
@@ -18,6 +20,8 @@ export default function InboxPanel() {
   const { showToast } = useToastContext();
   const [secretUrl, setSecretUrl] = useState<string | null>(null);
   const inbox = useLibraryInboxQuery();
+  const { data: subscription } = useGetBillingSubscription();
+  const proGate = subscription !== undefined && subscription.isPro !== true;
   const fail = () =>
     showToast({
       message: localize('com_library_inbox_error'),
@@ -101,12 +105,21 @@ export default function InboxPanel() {
         </p>
       )}
 
+      {proGate && (
+        <p role='status' className='text-sm text-text-secondary'>
+          {localize('com_billing_newsletter_pro_only')}{' '}
+          <Link to='/pricing' className='underline'>
+            {localize('com_billing_view_plans')}
+          </Link>
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"
           variant="outline"
           size="sm"
-          disabled={busy}
+          disabled={busy || proGate}
+          title={proGate ? localize('com_billing_newsletter_pro_only') : undefined}
           onClick={() => rotate.mutate()}
         >
           {rotate.isLoading && <Spinner className="mr-1.5 h-4 w-4" />}

@@ -225,6 +225,20 @@ export const useSummarizeLibraryDocumentMutation = (
     options,
   );
 
+/** Asks for a concierge brief over saved documents; the brief is stored privately for the person. */
+export const useCreateLibraryBriefMutation = (
+  options?: t.MutationOptions<t.TLibraryBriefResponse, t.TLibraryBriefRequest>,
+): UseMutationResult<t.TLibraryBriefResponse, unknown, t.TLibraryBriefRequest, unknown> => {
+  const queryClient = useQueryClient();
+  return useMutation((request: t.TLibraryBriefRequest) => dataService.createLibraryBrief(request), {
+    ...options,
+    onSuccess: (data, variables, context) => {
+      queryClient.invalidateQueries([QueryKeys.libraryBriefs]);
+      options?.onSuccess?.(data, variables, context);
+    },
+  });
+};
+
 /** Opens a new chat that starts from a pick of the whole library. */
 export const useStartLibraryAskMutation = (
   options?: t.MutationOptions<t.TLibraryChatResponse, t.TLibraryAskRequest>,
@@ -698,3 +712,38 @@ export const useExportLibraryHighlightsMutation = (
       dataService.exportLibraryHighlights(format, documentId),
     options,
   );
+
+type RaindropSyncResponse = Awaited<ReturnType<typeof dataService.syncRaindropNow>>;
+type RaindropSyncPayload = { collectionIds?: number[]; firstSyncCap?: number };
+
+/** Starts a Raindrop sync for the person (runs in the background on the server). */
+export const useSyncRaindropMutation = (
+  options?: t.MutationOptions<RaindropSyncResponse, RaindropSyncPayload>,
+): UseMutationResult<RaindropSyncResponse, unknown, RaindropSyncPayload, unknown> =>
+  useMutation(
+    (payload?: RaindropSyncPayload) => dataService.syncRaindropNow(payload),
+    options,
+  );
+
+/** Saves which Raindrop collections the sync covers. */
+export const useSetRaindropCollectionsMutation = (
+  options?: t.MutationOptions<
+    Awaited<ReturnType<typeof dataService.setRaindropCollections>>,
+    number[]
+  >,
+): UseMutationResult<
+  Awaited<ReturnType<typeof dataService.setRaindropCollections>>,
+  unknown,
+  number[],
+  unknown
+> =>
+  useMutation(
+    (collectionIds: number[]) => dataService.setRaindropCollections(collectionIds),
+    options,
+  );
+
+/** Disconnects Raindrop (synced library documents stay). */
+export const useDisconnectRaindropMutation = (
+  options?: t.MutationOptions<Awaited<ReturnType<typeof dataService.disconnectRaindrop>>, void>,
+): UseMutationResult<Awaited<ReturnType<typeof dataService.disconnectRaindrop>>, unknown, void, unknown> =>
+  useMutation(() => dataService.disconnectRaindrop(), options);

@@ -6,5 +6,6 @@ export {
   LibraryReaderRoute,
   LibraryReviewRoute,
   LibraryAskRoute,
+  LibraryBriefRoute,
   LibraryStatsRoute,
 } from './routes';

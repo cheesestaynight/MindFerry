@@ -1,0 +1,134 @@
+{
+  "name": "MindFerry retrieval question set",
+  "version": 1,
+  "created": "2026-11-24",
+  "libraryUserId": "6ab749ca509ec21a7a2594e9",
+  "retrieval": {
+    "limit": 10,
+    "minWordCount": 20,
+    "note": "Same parameters as Ask retrieval: top 10, minimum 20 words. No LLM calls, no Ask calls."
+  },
+  "questions": [
+    {
+      "id": 1,
+      "topic": "AI agent teams running a company",
+      "question": "Which open-source app lets AI agents run an entire company, hiring a CEO, CTO and engineers to reach one million MRR?",
+      "expectedDocumentId": "6aff60861a2382b21b1f4254",
+      "expectedTitle": "🏢 This open-source app lets AI agents run an entire company. It's called Paperclip, and its pitch is simple: \"If OpenClaw is an employee, Paperclip is the company.\" How it works: 1️⃣ Set a goal, like \"Build the #1 AI note-taking app to $1M MRR\" 2️⃣ Hire your team: CEO, CTO, engineers, designers, marketers 3️⃣ Approve the plan, set budgets, hit go What you get: 🤖 Works with Claude Code, Codex, Cursor, OpenClaw, and more 📊 A real org chart: every agent has a role, a title, and a boss 💰 Monthly budgets per agent. When they hit the limit, they stop. No runaway token bills. 💓 Agents wake up on a schedule, check their work, and act 🛡️ You can approve hires, pause, or fire any agent at any time 📱 Manage it all from your phone Self-hosted, MIT licensed, and no Paperclip account needed. Heads up: it collects anonymous usage data by default, but one setting turns it off. ⭐ 94,000+ stars on GitHub, with 3,000+ in a single day. 🔗 github.com/paperclipai/paperclip What would you have your AI company bui...",
+      "expectedWordCount": 182
+    },
+    {
+      "id": 2,
+      "topic": "Claude Code token cost",
+      "question": "How can Openwolf cut Claude Code token usage by 80 percent with a second brain and token ledger?",
+      "expectedDocumentId": "6aff60871a2382b21b1f4282",
+      "expectedTitle": "Openwolf – Bí Mật Giúp Claude Code Giảm 80% Token! Claude Code rất mạnh, nhưng chi phí Token luôn là vấn đề khiến nhiều lập trình viên đau đầu. Openwolf xuất hiện như một middleware mã nguồn mở giúp Claude có “bộ não thứ hai”, ghi nhớ dự án, tối ưu đọc file và giảm đáng kể lượng Token tiêu thụ. Với hệ thống chỉ mục thông minh Anatomy, bộ nhớ học tập Cerebrum và sổ cái Token theo dõi chi phí theo thời gian thực, Openwolf giúp workflow AI coding trở nên thông minh và tiết kiệm hơn mà không cần thay đổi cách làm việc hiện tại. #Openwolf #ClaudeCode #Anthropic #AIcoding",
+      "expectedWordCount": 113
+    },
+    {
+      "id": 3,
+      "topic": "AI coding tools",
+      "question": "What is TiniX?",
+      "expectedDocumentId": "6aff60871a2382b21b1f42a9",
+      "expectedTitle": "TiniX AI - Antigravity, Claude Code, Codex hay các AI...",
+      "expectedWordCount": 28,
+      "note": "TiniX is 28 words, below the 50-word substance bar, so it ranks first only when the $text pool is narrow (the unique token TiniX). A broader phrasing (Tell me about TiniX AI) leaves it outside the top 10; that is expected behaviour of the substance rule, not a ranking bug."
+    },
+    {
+      "id": 4,
+      "topic": "Stock market news",
+      "question": "Nvidia stock crashed 12 percent amid Jensen affair, should I buy the dip?",
+      "expectedDocumentId": "6afbd1e61a2382b21b1f41dd",
+      "expectedTitle": "🇨🇳 Nvidia Crashes 12% Amid Jensen's Affair: Should You Buy the Dip?",
+      "expectedWordCount": 3768
+    },
+    {
+      "id": 5,
+      "topic": "Database tools",
+      "question": "What is Tabularize, the Rust and Tauri data tool for MySQL PostgreSQL and SQLite with MCP?",
+      "expectedDocumentId": "6aff60871a2382b21b1f4285",
+      "expectedTitle": "Đừng dùng những client nặng nề nữa, hãy thử công cụ cơ sở dữ liệu siêu tốc này được xây dựng bằng Rust + Tauri: Tabularize. Gần đây mình phát hiện ra một dự án mã nguồn mở cực mạnh tên là Tabularize. Nó không chỉ hỗ trợ MySQL, PostgreSQL và SQLite, mà điểm “hardcore” nhất là được vận hành bằng Rust, tốc độ khởi động nhanh vượt xa hàng loạt công cụ hệ Java. Điểm nổi bật cốt lõi: Tích hợp AI chuyên sâu: hỗ trợ chuyển ngôn ngữ tự nhiên thành SQL (Natural Language to SQL). Tích hợp sẵn API của OpenAI và Anthropic, thậm chí còn có thể kết nối với Ollama chạy cục bộ để bảo mật riêng tư tốt hơn. Hỗ trợ MCP ngay từ đợt đầu: tương thích hoàn hảo với Model Context Protocol, cho phép Claude hoặc Cursor đọc trực tiếp schema cơ sở dữ liệu của bạn. Chế độ SQL Notebook: viết SQL giống như dùng Jupyter, hỗ trợ Markdown, biến dùng xuyên giữa các ô và biểu đồ trực quan hóa. Thiết kế tối giản: giao diện cực kỳ sạch sẽ, hỗ trợ tùy chỉnh sâu phím tắt và giao diện theme. Nếu bạn đã chán cảnh giật lag của...",
+      "expectedWordCount": 209
+    },
+    {
+      "id": 6,
+      "topic": "Local multi-agent coding",
+      "question": "How can I run a team of AI coding agents on my laptop with a visual floor, local first?",
+      "expectedDocumentId": "6aff0e971a2382b21b1f4248",
+      "expectedTitle": "Run a Team of AI Agents on Your Laptop with Munder Difflin Turn your laptop into a bustling office where a whole team of AI coding agents works for you. Munder Difflin is an open-source tool that lets you run multiple agents, like Claude Code or Codex, right on your local machine. Instead of juggling separate tabs, it acts as a command center, giving these agents a shared space to collaborate and use the subscriptions you already have. The coolest part is the visual floor, where you can literally watch these digital workers moving around and doing their jobs in real time. It is a local-first setup, meaning your code stays on your computer, not in some distant cloud. Open source: https://github.com/harnessmd/munder-difflin #AICoding #AIAgents #LocalFirst",
+      "expectedWordCount": 125
+    },
+    {
+      "id": 7,
+      "topic": "Repository AI engineering teams",
+      "question": "Why use one coding agent when a repository can have an entire AI engineering team of eight specialists?",
+      "expectedDocumentId": "6aff60861a2382b21b1f4257",
+      "expectedTitle": "Why use one coding agent when your repository can have an entire AI engineering team? Armada is the development tool that turns any code repository into a self-organizing team of eight AI specialists. Instead of relying on a single bot that might mess up your work, this system sets up distinct roles for backend coding, frontend design, security auditing, and quality testing. You start by describing what you want, and a central orchestrator breaks that goal into clear steps. The specialists then work in parallel inside their own safe, isolated folders, ensuring your main code stays clean. Before any changes are shared, the quality team checks the work and verifies everything works as promised. Open source: rafmacalaba/armada Follow for more open source project drops. #AiAgents #Claude #AICoding",
+      "expectedWordCount": 127
+    },
+    {
+      "id": 8,
+      "topic": "3D model generation",
+      "question": "How do I transform flat images into interactive animation-ready 3D models with a Three.js procedural factory?",
+      "expectedDocumentId": "6aff60861a2382b21b1f425b",
+      "expectedTitle": "Three.js Object Sculptor You can now transform flat images into interactive, animation-ready 3D models using pure code. Instead of relying on heavy mesh files or photogrammetry, the three.js-object-sculptor-codex-plugin uses a brilliant AI-guided workflow to analyze an image, plan the structure, and write a procedural Three.js factory in TypeScript. It blocks out the shapes, layers realistic physical materials, and sets up real pivots and joints so the object is ready for physics and motion. It even compares browser screenshots against the original image to auto-correct itself, giving web developers lightweight, highly customizable 3D assets directly from a reference photo. Open source: vinhhien112/three.js-object-sculptor-codex-plugin Follow for more open source project drops. #ClaudeCode #ThreeJS #WebDevelopment",
+      "expectedWordCount": 111
+    },
+    {
+      "id": 9,
+      "topic": "Claude Code components toolbox",
+      "question": "Where can I find a toolbox of 1000 ready-to-use components for Claude Code, agents, skills and MCP integrations?",
+      "expectedDocumentId": "6aff60861a2382b21b1f4259",
+      "expectedTitle": "Someone basically built a massive toolbox for Claude Code. 🤯 AITMPL has 1,000+ ready-to-use components designed to extend and customize your AI coding workflow. You can find: → AI Agents → Skills → Custom Commands → MCP integrations → Hooks → Settings → Plugins → Mods These can help with things like coding, testing, security, documentation, research, databases, frontend development and much more. And instead of manually creating everything yourself, you can install components directly using the Claude Code Templates CLI. Find it → install it → use it. If you're using Claude Code for serious development, this is one website worth bookmarking. Follow ZainDevX for more AI, coding, open-source projects & developer tools. #ClaudeCode #AICoding #AITools #DeveloperTools #ClaudeAI #Programming #Coding #OpenSource #MCP #WebDevelopment",
+      "expectedWordCount": 124
+    },
+    {
+      "id": 10,
+      "topic": "Game development skills",
+      "question": "Which 74 ready-made guides teach an AI assistant to build games in Godot, Unity, Unreal and Phaser?",
+      "expectedDocumentId": "6aff0e971a2382b21b1f4238",
+      "expectedTitle": "It's 74 ready-made guides that teach your AI assistant how to build games. awesome-gamedev-agent-skills — 74 game-dev skills for AI coding agents — Godot, Unity, Unreal, Phaser, PixiJS, three.js, Bevy, pygame, LÖVE, Roblox. Portable SKILL.md Agent Skills (the format Anthropic launched as Claude Skills), with a router that loads the right skill for your engine and task. Runs in Claude Code, Cursor, Kiro, Codex, Copilot, Gemini CLI and more. On GitHub → gamedev-skills/awesome-gamedev-agent-skills #gamedev #godot #unity #aiagents #opensource",
+      "expectedWordCount": 78
+    },
+    {
+      "id": 11,
+      "topic": "Game engine AI",
+      "question": "What is Unity AI, the native AI agent that turns ideas into games inside the Unity engine?",
+      "expectedDocumentId": "6aff60871a2382b21b1f4289",
+      "expectedTitle": "Unity AI ra mắt: ai agent “native” biến ý tưởng thành game ngay trong engine UnityAI vừa được Unity Technologies tung bản public beta, mở ra cách làm game hoàn toàn mới. Không còn là plugin rời rạc, đây là AI agent tích hợp sâu vào Unity, hiểu toàn bộ project của bạn từ code, scene đến asset. Viết script, chỉnh scene, tạo tài nguyên – tất cả đều có AI hỗ trợ trực tiếp theo ngữ cảnh. Thậm chí, chỉ từ concept art hay mô tả, bạn có thể tạo ngay asset và scene chạy được. Đi kèm AI gateway giúp kết nối an toàn với các mô hình khác và hỗ trợ điều khiển từ xa qua MCP. Đây có thể là bước ngoặt lớn cho game dev trong thời đại AI. #Unity #UnityAI #GameDev #AI #AIAgent #GameDevelopment #IndieDev #DevTools #AIinGames #GameEngine #Tech #LapTrinhGame #CongNghe #AIRevolution #FutureOfGaming",
+      "expectedWordCount": 149
+    },
+    {
+      "id": 12,
+      "topic": "AI video generation",
+      "question": "How do I create a 15 second cinematic horse riding sequence with Seedance 2.0 and a master image?",
+      "expectedDocumentId": "6aff60871a2382b21b1f429e",
+      "expectedTitle": "CHIA SẺ QUY TRÌNH LÀM CÔ GÁI CƯỠI NGỰA BẰNG SEEDANCE 2.0 Sau vài lần thử nghiệm và tối ưu workflow với Seedance 2.0 (SD2), mình muốn chia sẻ lại quy trình cá nhân để tạo một cinematic sequence 15s cảnh cô gái cưỡi ngựa theo hướng điện ảnh, đồng bộ nhân vật và dễ kiểm soát hình ảnh hơn. ## BƯỚC 1 — TẠO HÌNH NHÂN VẬT GỐC (MASTER IMAGE) Điều quan trọng nhất là phải có một hình nhân vật đủ “đúng ý” ngay từ đầu vì đây sẽ là visual identity chính xuyên suốt toàn bộ video. Ở đây mình tự tạo bằng prompt đơn giản: “Nhân vật nữ cổ trang Việt Nam, trung cảnh, đang phi ngựa nước đại trên thảo nguyên đại ngàn, trang phục thổ cẩm du mục miền núi.” Mục tiêu: * Gương mặt đúng vibe * Trang phục đúng ý đồ * Màu sắc và ngựa ổn định * Có motion feeling sẵn trong ảnh Đây sẽ là ảnh reference chính để đưa vào pipeline sau này. --- ## BƯỚC 2 — ĐƯA HÌNH VÀO AGENT CỦA LOVART AI Sau khi có hình gốc, mình đưa vào Agent của Lovart AI với nội dung kiểu như: “[@image] Tôi đã tạo được hình ảnh này, giờ tôi muốn cù...",
+      "expectedWordCount": 216
+    },
+    {
+      "id": 13,
+      "topic": "Scientific research skills",
+      "question": "What is scientific-agent-skills, the 168-skill research assistant on GitHub with 47 thousand stars that connects to over 100 biology, chemistry and medicine databases?",
+      "expectedDocumentId": "6aff0e971a2382b21b1f423f",
+      "expectedTitle": "🔬 Nâng cấp AI agent thành trợ lý nghiên cứu chuyên sâu với kho mã nguồn scientific-agent-skills. Dự án đang thu hút hơn 47 nghìn lượt gắn sao trên GitHub nhờ cung cấp sẵn 168 kỹ năng nghiên cứu đã qua kiểm chứng. Công cụ hỗ trợ kết nối trực tiếp với hơn 100 cơ sở dữ liệu lớn về sinh học, hóa học, y học và nghiên cứu dược phẩm, tương thích tốt với Cursor lẫn Claude Code. Quy trình tra cứu và đối chiếu tài liệu phức tạp từng tốn nhiều thời gian nay được tối ưu nhanh chóng. Nhờ truy vấn trực tiếp từ các nguồn dữ liệu chuyên ngành, hệ thống giúp tăng cường độ chính xác và giảm thiểu sai lệch thông tin. Việc cài đặt cũng rất đơn giản, chỉ cần vài thao tác lệnh là có thể sử dụng. Bạn đã từng thử dùng AI để hỗ trợ nghiên cứu hay công việc chuyên môn chưa? Hãy chia sẻ cảm nghĩ bên dưới nhé. #AI #GitHub #Python #KhoaHoc #CongNghe",
+      "expectedWordCount": 176
+    },
+    {
+      "id": 14,
+      "topic": "Legal AI",
+      "question": "Which open-source LegalTech tool turns Claude Code into a 24/7 AI lawyer that scans contracts, flags legal risks and drafts NDAs for freelancers and startups?",
+      "expectedDocumentId": "6aff60871a2382b21b1f4280",
+      "expectedTitle": "AI Legal Claude – Biến Claude Code Thành Luật Sư AI 24/7! Một công cụ mã nguồn mở cực mạnh đang giúp freelancer, developer và startup tiết kiệm hàng giờ đọc hợp đồng. AI Legal Claude có thể quét điều khoản, đánh giá rủi ro, phát hiện bẫy pháp lý, dịch ngôn ngữ luật sang tiếng người và tự động tạo NDA, hợp đồng dịch vụ hay chính sách bảo mật chỉ trong vài giây. #AILegalClaude #ClaudeCode #AIlawyer #OpenSource #ArtificialIntelligence #LegalTech #Freelancer #Startup #Programming #AItools #ContractReview #TechNews",
+      "expectedWordCount": 87
+    },
+    {
+      "id": 15,
+      "topic": "LLM memory",
+      "question": "An LLM is a stateless machine with no memory, so how does ChatGPT remember what I said weeks ago?",
+      "expectedDocumentId": "6aff60871a2382b21b1f4298",
+      "expectedTitle": "Bản chất của LLM là một stateless machine nên nó không có trí nhớ. Vậy làm sao để ChatGPT, Claude Code hay các AI Agent vẫn có thể trả lời chính xác những gì bạn đã nói hàng tuần trước đó? Đó là nhờ hệ thống AI Agent Memory giúp lưu trữ thông tin và cung cấp lại cho LLM trong quá trình suy luận. #yourclassvn #todayilearned #HocLapTrinh #LLM #AIAgents",
+      "expectedWordCount": 70
+    }
+  ]
+}

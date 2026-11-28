@@ -18,6 +18,7 @@ export {
 export { preAuthTenantMiddleware } from './preAuthTenant';
 export * from './concurrency';
 export * from './checkBalance';
+export * from './requirePro';
 export * from './remoteAgentAuth';
 export * from './share';
 export * from './contentFilter';

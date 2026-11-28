@@ -10,6 +10,12 @@ const {
   generateCheckAccess,
   grantCreationPermissions,
   ensureLinkPermissions,
+  resolvePublicLinkPolicy,
+  assertPublicLinkConfirmation,
+  assertPublicLinkRateLimit,
+  getPublicLinkRateLimitWindowStart,
+  grantPublicLinkAccess,
+  revokePublicLinkAccess,
   isFileSnapshotEnabled,
   isFileSnapshotKillSwitchActive,
   buildSharedLinkStartupPayload,
@@ -43,6 +49,9 @@ const {
   updateSharedLink,
   getSharedLinks,
   getSharedLink,
+  getSharedLinkByShareId,
+  countPublicLinkEnables,
+  setSharedLinkPublicVisibility,
   getSharedLinkFile,
   backfillSharedLinkFiles,
   getMessages,
@@ -625,6 +634,8 @@ router.get('/link/:conversationId', requireJwtAuth, async (req, res) => {
       shareId: share.shareId,
       targetMessageId: share.targetMessageId,
       snapshotFiles: share.snapshotFiles,
+      isPublic: share.isPublic,
+      publicEnabledAt: share.publicEnabledAt ?? null,
       conversationId: req.params.conversationId,
     });
   } catch (error) {
@@ -658,7 +669,12 @@ router.post(
 
       const role = await getRoleByName(req.user.role);
       const sharedLinksPerms = role?.permissions?.[PermissionTypes.SHARED_LINKS] || {};
-      const grantPublic = sharedLinksPerms[Permissions.SHARE_PUBLIC] === true;
+      // B5: new links are private by default. A link only becomes public when the
+      // owner explicitly enables it via POST /:shareId/public, even for roles
+      // that hold the SHARE_PUBLIC permission.
+      const publicLinkPolicy = resolvePublicLinkPolicy(req.config);
+      const grantPublic =
+        publicLinkPolicy.defaultPublic && sharedLinksPerms[Permissions.SHARE_PUBLIC] === true;
       // Per-link opt-out: snapshot only when the feature is enabled AND the user
       // did not uncheck "share files" (body flag absent defaults to enabled).
       const snapshotFiles = isFileSnapshotEnabled(req.config) && requestedSnapshotFiles !== false;
@@ -682,7 +698,14 @@ router.post(
       );
       if (created) {
         await grantCreationPermissions(created._id, req.user.id, grantPublic, expiredAt);
-        res.status(200).json(created);
+        // B5: when the policy still makes new links public (defaultPublic opt-in),
+        // record the enable marker so the access gate treats the link as public.
+        let publicEnabledAt = null;
+        if (grantPublic) {
+          publicEnabledAt = new Date();
+          await setSharedLinkPublicVisibility(created.shareId, req.user.id, true, publicEnabledAt);
+        }
+        res.status(200).json({ ...created, isPublic: grantPublic, publicEnabledAt });
       } else {
         res.status(404).end();
       }
@@ -694,6 +717,127 @@ router.post(
         logger.error('Error creating shared link:', error);
       }
       return sendShareServiceError(req, res, error, 'Error creating shared link', 'create');
+    }
+  },
+);
+
+/**
+ * B5: enable public access for a shared link. Public links are off by default;
+ * enabling one requires the SHARE_PUBLIC role permission, an explicit
+ * confirmation ({ "confirm": true }), and stays within the per-user rate limit
+ * (default: 10 enables per rolling hour).
+ */
+router.post(
+  '/:shareId/public',
+  requireJwtAuth,
+  configMiddleware,
+  checkSharedLinksAccess,
+  async (req, res) => {
+    try {
+      const policy = resolvePublicLinkPolicy(req.config);
+      const share = await getSharedLinkByShareId(req.params.shareId, req.user.id);
+
+      if (!share) {
+        return res.status(404).json({ message: 'Shared link not found' });
+      }
+
+      if (share.isPublic) {
+        return res.status(200).json({
+          shareId: share.shareId,
+          isPublic: true,
+          publicEnabledAt: share.publicEnabledAt ?? null,
+        });
+      }
+
+      const role = await getRoleByName(req.user.role);
+      const sharedLinksPerms = role?.permissions?.[PermissionTypes.SHARED_LINKS] || {};
+      if (sharedLinksPerms[Permissions.SHARE_PUBLIC] !== true) {
+        return res.status(403).json({ message: 'Public sharing is not enabled for this role' });
+      }
+
+      const confirmationError = assertPublicLinkConfirmation(req.body, policy);
+      if (confirmationError) {
+        return res
+          .status(confirmationError.status)
+          .json({ message: confirmationError.message, code: confirmationError.code });
+      }
+
+      const now = new Date();
+      const windowStart = getPublicLinkRateLimitWindowStart(now, policy);
+      const enabledCount = await countPublicLinkEnables(req.user.id, windowStart);
+      const rateLimitError = assertPublicLinkRateLimit(enabledCount, policy, now);
+      if (rateLimitError) {
+        res.set('Retry-After', String(rateLimitError.retryAfterSeconds ?? 0));
+        return res
+          .status(rateLimitError.status)
+          .json({ message: rateLimitError.message, code: rateLimitError.code });
+      }
+
+      // B5: grant first, then record the enable marker. If the marker write fails,
+      // the link still reports private and the access gate (which requires both
+      // the grant and the marker) keeps it closed, so a stale grant is harmless.
+      await grantPublicLinkAccess({
+        sharedLinkId: share._id,
+        userId: req.user.id,
+        expiredAt: share.expiredAt ?? null,
+      });
+      const updated = await setSharedLinkPublicVisibility(
+        req.params.shareId,
+        req.user.id,
+        true,
+        now,
+      );
+
+      return res.status(200).json({
+        shareId: updated.shareId,
+        isPublic: true,
+        publicEnabledAt: updated.publicEnabledAt ?? now,
+      });
+    } catch (error) {
+      logger.error('Error enabling public shared link:', error);
+      return sendShareServiceError(req, res, error, 'Error enabling public shared link', 'public');
+    }
+  },
+);
+
+/**
+ * B5: disable public access for a shared link. Clears the enable marker and
+ * revokes the anonymous PUBLIC grant; the link stays available to its owner.
+ */
+router.delete(
+  '/:shareId/public',
+  requireJwtAuth,
+  configMiddleware,
+  checkSharedLinksAccess,
+  async (req, res) => {
+    try {
+      const share = await getSharedLinkByShareId(req.params.shareId, req.user.id);
+
+      if (!share) {
+        return res.status(404).json({ message: 'Shared link not found' });
+      }
+
+      if (!share.isPublic) {
+        return res.status(200).json({
+          shareId: share.shareId,
+          isPublic: false,
+          publicEnabledAt: null,
+        });
+      }
+
+      const updated = await setSharedLinkPublicVisibility(req.params.shareId, req.user.id, false);
+      // The cleared marker already closes anonymous access (the access middleware
+      // keys on it), so a stale grant cannot reopen the link.
+      await revokePublicLinkAccess(updated._id, req.user.id);
+
+      return res.status(200).json({
+        shareId: updated.shareId,
+        isPublic: false,
+        publicEnabledAt: null,
+      });
+    } catch (error) {
+      logger.error('Error disabling public shared link:', error);
+      return sendShareServiceError(req, res, error, 'Error disabling public shared link', 'public');
     }
   },
 );

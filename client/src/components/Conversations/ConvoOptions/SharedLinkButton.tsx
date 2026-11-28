@@ -25,6 +25,8 @@ import type { TSharedLinkGetResponse } from 'librechat-data-provider';
 import {
   useCreateSharedLinkMutation,
   useUpdateSharedLinkMutation,
+  useDisablePublicSharedLinkMutation,
+  useEnablePublicSharedLinkMutation,
   useDeleteSharedLinkMutation,
 } from '~/data-provider';
 import GenericGrantAccessDialog from '~/components/Sharing/GenericGrantAccessDialog';
@@ -98,6 +100,9 @@ export default function SharedLinkButton({
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
   const updateButtonRef = useRef<HTMLButtonElement>(null);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [showPublicConfirmDialog, setShowPublicConfirmDialog] = useState(false);
+  const enablePublicMutation = useEnablePublicSharedLinkMutation();
+  const disablePublicMutation = useDisablePublicSharedLinkMutation();
   const [showUpdateDialog, setShowUpdateDialog] = useState(false);
   const [refreshAnimationId, setRefreshAnimationId] = useState(0);
   const [isPublishing, setIsPublishing] = useState(false);
@@ -195,6 +200,54 @@ export default function SharedLinkButton({
     }
   };
 
+  /**
+   * B5: enable public access for this shared link. The confirm dialog is the
+   * explicit confirmation; the data-service call always sends { confirm: true }.
+   */
+  const handleEnablePublic = async () => {
+    if (!shareId) {
+      return;
+    }
+    setIsPublishing(true);
+    try {
+      await enablePublicMutation.mutateAsync({ shareId });
+      setShowPublicConfirmDialog(false);
+      showToast({
+        message: 'Link is now public. Anyone with the link can view it.',
+        status: NotificationSeverity.SUCCESS,
+      });
+    } catch (error) {
+      const err = error as Error;
+      showToast({
+        message: err?.message ?? 'Could not make the link public.',
+        status: NotificationSeverity.ERROR,
+      });
+    } finally {
+      setIsPublishing(false);
+    }
+  };
+
+  const handleDisablePublic = async () => {
+    if (!shareId) {
+      return;
+    }
+    setIsPublishing(true);
+    try {
+      await disablePublicMutation.mutateAsync({ shareId });
+      showToast({
+        message: 'Link is now private.',
+        status: NotificationSeverity.SUCCESS,
+      });
+    } catch (error) {
+      const err = error as Error;
+      showToast({
+        message: err?.message ?? 'Could not make the link private.',
+        status: NotificationSeverity.ERROR,
+      });
+    } finally {
+      setIsPublishing(false);
+    }
+  };
   const handleDelete = async () => {
     if (!shareId) {
       return;
@@ -275,6 +328,30 @@ export default function SharedLinkButton({
         )}
         {shareId && (
           <>
+            <div className="border-border-light flex items-center justify-between gap-2 rounded-lg border p-3">
+              <div>
+                <p className="text-sm font-medium">Public link</p>
+                <p className="text-text-secondary text-xs">
+                  {share?.isPublic
+                    ? 'Anyone with the link can view this conversation.'
+                    : 'Only people you share it with can view it.'}
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant={share?.isPublic ? 'outline' : 'default'}
+                onClick={() => {
+                  if (share?.isPublic) {
+                    handleDisablePublic();
+                  } else {
+                    setShowPublicConfirmDialog(true);
+                  }
+                }}
+                disabled={isPublishing}
+              >
+                {share?.isPublic ? 'Make private' : 'Make public'}
+              </Button>
+            </div>
             {canManageAccess && (
               <GenericGrantAccessDialog
                 resourceType={ResourceType.SHARED_LINK}
@@ -455,6 +532,27 @@ export default function SharedLinkButton({
                 ) : (
                   localize('com_ui_delete_link')
                 )}
+              </Button>
+            </div>
+          </OGDialogContent>
+        </OGDialog>
+        <OGDialog open={showPublicConfirmDialog} onOpenChange={setShowPublicConfirmDialog}>
+          <OGDialogContent className="w-11/12 max-w-md" showCloseButton={false}>
+            <OGDialogHeader>
+              <OGDialogTitle>Make this link public?</OGDialogTitle>
+              <OGDialogDescription className="text-text-secondary">
+                Anyone with this link will be able to view the shared conversation. You can make it
+                private again at any time.
+              </OGDialogDescription>
+            </OGDialogHeader>
+            <div className="flex justify-end gap-4 pt-4">
+              <OGDialogClose asChild>
+                <Button type="button" variant="outline">
+                  Cancel
+                </Button>
+              </OGDialogClose>
+              <Button type="button" onClick={handleEnablePublic} disabled={isPublishing}>
+                {isPublishing ? <Spinner className="size-4" /> : 'Make public'}
               </Button>
             </div>
           </OGDialogContent>

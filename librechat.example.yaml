@@ -124,7 +124,7 @@ projects:
 #   #   /r/{storageRegion}/t/{tenantId}/{basePath}/{userId}/{file} (non-inline files)
 #   # storageRegion defaults to AWS_REGION when omitted, but only affects new keys
 #   # when includeRegionInPath is true. Existing files are not moved automatically.
-#   # LibreChat does not configure CloudFront origins, Route53, or regional routing.
+#   # MindFerry does not configure CloudFront origins, Route53, or regional routing.
 #   storageRegion: "us-east-2"
 #   includeRegionInPath: false
 #   # Direct-download filename/content-type overrides require the CloudFront cache/origin
@@ -166,7 +166,7 @@ projects:
 
 # Custom interface configuration
 interface:
-  customWelcome: 'Welcome to LibreChat! Enjoy your experience.'
+  customWelcome: 'Welcome to MindFerry! Enjoy your experience.'
   # Allow renaming a running chat or one with a placeholder title (default: true).
   # Set to false during a rolling upgrade, until ALL API replicas are upgraded and old
   # title-generation jobs have drained. While false, rename is disabled for running chats
@@ -203,25 +203,25 @@ interface:
   fileSearch: true
   # Privacy policy settings
   privacyPolicy:
-    externalUrl: 'https://librechat.ai/privacy-policy'
+    externalUrl: 'https://mindferry.boetha.com/'
     openNewTab: true
 
   # Terms of service
   termsOfService:
-    externalUrl: 'https://librechat.ai/tos'
+    externalUrl: 'https://mindferry.boetha.com/'
     openNewTab: true
     modalAcceptance: true
-    modalTitle: 'Terms of Service for LibreChat'
+    modalTitle: 'Terms of Service for MindFerry'
     modalContent: |
-      # Terms and Conditions for LibreChat
+      # Terms and Conditions for MindFerry
 
       *Effective Date: February 18, 2024*
 
-      Welcome to LibreChat, the informational website for the open-source AI chat platform, available at https://librechat.ai. These Terms of Service ("Terms") govern your use of our website and the services we offer. By accessing or using the Website, you agree to be bound by these Terms and our Privacy Policy, accessible at https://librechat.ai//privacy.
+      Welcome to MindFerry, the informational website for the open-source AI chat platform, available at https://mindferry.boetha.com. These Terms of Service ("Terms") govern your use of our website and the services we offer. By accessing or using the Website, you agree to be bound by these Terms and our Privacy Policy, accessible at https://mindferry.boetha.com/.
 
       ## 1. Ownership
 
-      Upon purchasing a package from LibreChat, you are granted the right to download and use the code for accessing an admin panel for LibreChat. While you own the downloaded code, you are expressly prohibited from reselling, redistributing, or otherwise transferring the code to third parties without explicit permission from LibreChat.
+      Upon purchasing a package from MindFerry, you are granted the right to download and use the code for accessing an admin panel for MindFerry. While you own the downloaded code, you are expressly prohibited from reselling, redistributing, or otherwise transferring the code to third parties without explicit permission from MindFerry.
 
       ## 2. User Data
 
@@ -245,7 +245,7 @@ interface:
 
       ## 7. Contact Information
 
-      If you have any questions about these Terms, please contact us at contact@librechat.ai.
+      If you have any questions about these Terms, please contact us at contact@mindferry.boetha.com.
 
       By using the Website, you acknowledge that you have read these Terms of Service and agree to be bound by them.
 
@@ -389,9 +389,9 @@ interface:
   #     de-DE: 'Ich verstehe und möchte fortfahren' # You can narrow translation to regions like (de-DE or de-CH)
   #   subLabel:
   #     en: |
-  #       Librechat hasn't reviewed this MCP server. Attackers may attempt to steal your data or trick the model into taking unintended actions, including destroying data. <a href="https://google.de" target="_blank"><strong>Learn more.</strong></a>
+  #       MindFerry hasn't reviewed this MCP server. Attackers may attempt to steal your data or trick the model into taking unintended actions, including destroying data. <a href="https://google.de" target="_blank"><strong>Learn more.</strong></a>
   #     de: |
-  #       LibreChat hat diesen MCP-Server nicht überprüft. Angreifer könnten versuchen, Ihre Daten zu stehlen oder das Modell zu unbeabsichtigten Aktionen zu verleiten, einschließlich der Zerstörung von Daten. <a href="https://google.de" target="_blank"><strong>Mehr erfahren.</strong></a>
+  #       MindFerry hat diesen MCP-Server nicht überprüft. Angreifer könnten versuchen, Ihre Daten zu stehlen oder das Modell zu unbeabsichtigten Aktionen zu verleiten, einschließlich der Zerstörung von Daten. <a href="https://google.de" target="_blank"><strong>Mehr erfahren.</strong></a>
 
   # Temporary chat retention period in hours (default: 720, min: 1, max: 8760)
   # temporaryChatRetention: 1
@@ -558,7 +558,7 @@ registration:
 actions:
   allowedDomains:
     - 'swapi.dev'
-    - 'librechat.ai'
+    - 'mindferry.boetha.com'
     - 'google.com'
     # - 'http://10.225.26.25:7894'  # Internal IP with protocol/port (uncomment if needed)
   # `allowedAddresses` is an SSRF exemption list, NOT a strict whitelist.
@@ -734,7 +734,7 @@ endpoints:
   #   # Defense in depth against looping provider streams. Disabled by default.
   #   maxDeltaEventsPerTurn: 100000
   #   # (optional) Per-tool overrides for maxToolCallArgBytes, keyed by tool name; 0 disables that
-  #   # tool's guard. LibreChat ships { create_file: 131072 } so document-sized file writes are not
+  #   # tool's guard. MindFerry ships { create_file: 131072 } so document-sized file writes are not
   #   # cut off; entries here merge over (and can replace) that default.
   #   maxToolCallArgBytesByTool:
   #     create_file: 131072
@@ -806,7 +806,7 @@ endpoints:
   #   skills:
   #     maxCatalogSkills: 20
   #   # (optional) Agent Capabilities available to all users. Omit the ones you wish to exclude. Defaults to list below.
-  #   # web_search controls only LibreChat's external pipeline, not provider-native search.
+  #   # web_search controls only MindFerry's external pipeline, not provider-native search.
   #   # Both require WEB_SEARCH.USE, seeded by interface.webSearch. See UPGRADING.md.
   #   capabilities: ["deferred_tools", "execute_code", "file_search", "web_search", "artifacts", "subagents", "actions", "context", "skills", "memory", "ask_user_question", "tools", "ocr"]
   #   # The following capabilities are opt-in and must be added explicitly:
@@ -876,10 +876,10 @@ endpoints:
   #             # Attached read_file window when max_lines is omitted. Omit to keep 200.
   #             # Valid range: 1–500 lines; the existing byte budget still applies.
   #             # defaultReadFileLines: 500
-  #             # New strict fields require all LibreChat API replicas to be updated first.
+  #             # New strict fields require all MindFerry API replicas to be updated first.
   #             # Optional total HTTP budget per workspace tool call, including
   #             # admission, retries, worst-case execution, settlement, and delivery.
-  #             # Do NOT enable until every LibreChat API replica recognizes this
+  #             # Do NOT enable until every MindFerry API replica recognizes this
   #             # strict config field, Code API honors X-LibreChat-Workspace-Queue-Wait-Ms,
   #             # and a non-mutating timed canary verifies the live CDN, load balancer,
   #             # ingress, and caller can all outlast this value. The Nginx example
@@ -909,10 +909,10 @@ endpoints:
   #         pairing:
   #           allowPrincipalWorkers: true
   #           tokenEnv: CODE_BRIDGE_ADMIN_TOKEN
-  #   # (optional) Trusted origin for internal event delivery. By default, LibreChat
+  #   # (optional) Trusted origin for internal event delivery. By default, MindFerry
   #   # uses its own bound listener; override only for an internal TLS/front-door route.
   #   eventDriven:
-  #     # selfUrl: 'https://librechat.internal'
+  #     # selfUrl: 'https://mindferry.internal'
   #   # (optional) Automatic conversational delivery for supported completed background tasks.
   #   # Enabled by default; set false to keep background tools and subagents poll-only.
   #   backgroundTasks:
@@ -977,7 +977,7 @@ endpoints:
   #       enabled: true
   #       maxTokens: 4096 # Older answers drop first past this budget; the newest is always kept
   #   # (optional) Authenticate machine clients for the Agent Management API.
-  #   # Each verified OAuth client is bound server-side to one existing LibreChat
+  #   # Each verified OAuth client is bound server-side to one existing MindFerry
   #   # user and tenant; that user's normal role and Agent ACLs still apply.
   #   managementApi:
   #     auth:
@@ -1496,10 +1496,10 @@ endpoints:
 #   keenableSearchOptions:
 #     maxResults: 5             # 1-20 results per search (default: 8)
 #     # site: example.com       # Restrict search to a single domain
-#     # attributionTitle: LibreChat  # X-Keenable-Title header sent with each request
+#     # attributionTitle: MindFerry  # X-Keenable-Title header sent with each request
 #     # timeout: 15000          # HTTP request timeout in milliseconds (max 120000)
 #   keenableScraperOptions:
-#     # attributionTitle: LibreChat  # X-Keenable-Title header sent with each fetch
+#     # attributionTitle: MindFerry  # X-Keenable-Title header sent with each fetch
 #     timeout: 15000            # HTTP request timeout in milliseconds (max 120000)
 #
 # Keenable search paired with another scraper (Firecrawl here) also works; each

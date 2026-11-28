@@ -31,6 +31,40 @@ export const useGetUserBalance = (
   });
 };
 
+export const useGetBillingPlans = (
+  config?: UseQueryOptions<t.TBillingPlansResponse>,
+): QueryObserverResult<t.TBillingPlansResponse> => {
+  const queriesEnabled = useRecoilValue<boolean>(store.queriesEnabled);
+  return useQuery<t.TBillingPlansResponse>(
+    [QueryKeys.billingPlans],
+    () => dataService.getBillingPlans(),
+    {
+      refetchOnWindowFocus: true,
+      refetchOnReconnect: true,
+      refetchOnMount: true,
+      ...config,
+      enabled: (config?.enabled ?? true) === true && queriesEnabled,
+    },
+  );
+};
+
+export const useGetBillingSubscription = (
+  config?: UseQueryOptions<t.TBillingSubscriptionResponse>,
+): QueryObserverResult<t.TBillingSubscriptionResponse> => {
+  const queriesEnabled = useRecoilValue<boolean>(store.queriesEnabled);
+  return useQuery<t.TBillingSubscriptionResponse>(
+    [QueryKeys.billingSubscription],
+    () => dataService.getBillingSubscription(),
+    {
+      refetchOnWindowFocus: true,
+      refetchOnReconnect: true,
+      refetchOnMount: true,
+      ...config,
+      enabled: (config?.enabled ?? true) === true && queriesEnabled,
+    },
+  );
+};
+
 export const useGetSearchEnabledQuery = (
   config?: UseQueryOptions<boolean>,
 ): QueryObserverResult<boolean> => {

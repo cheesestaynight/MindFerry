@@ -200,3 +200,50 @@ describe('buildDefaultConvo - defaultParamsEndpoint', () => {
     });
   });
 });
+
+describe('buildDefaultConvo - pinned Ask default', () => {
+  const anthropic = EModelEndpoint.anthropic;
+  const haiku = 'claude-haiku-4-5-20251001';
+
+  it('ignores a saved "auto" model and pins the default model', () => {
+    const result = buildDefaultConvo({
+      models: [haiku, 'claude-sonnet-4-5-20250929'],
+      conversation: baseConversation,
+      endpoint: anthropic,
+      lastConversationSetup: {
+        ...baseConversation,
+        endpoint: anthropic,
+        model: 'auto',
+      },
+    });
+    expect(result.endpoint).toBe(anthropic);
+    expect(result.model).toBe(haiku);
+  });
+
+  it('falls back to the pinned default when the endpoint lists "auto" first', () => {
+    const result = buildDefaultConvo({
+      models: ['auto', 'gemini-2.5-flash'],
+      conversation: baseConversation,
+      endpoint: 'FreeLLMAPI' as EModelEndpoint,
+      lastConversationSetup: null,
+    });
+    expect(result.endpoint).toBe(anthropic);
+    expect(result.model).toBe(haiku);
+  });
+
+  it('keeps a model the person named on another endpoint', () => {
+    const result = buildDefaultConvo({
+      models: ['gemini-2.5-flash', 'auto'],
+      conversation: baseConversation,
+      endpoint: 'FreeLLMAPI' as EModelEndpoint,
+      lastConversationSetup: {
+        ...baseConversation,
+        endpoint: 'FreeLLMAPI' as EModelEndpoint,
+        endpointType: EModelEndpoint.custom,
+        model: 'gemini-2.5-flash',
+      },
+    });
+    expect(result.endpoint).toBe('FreeLLMAPI');
+    expect(result.model).toBe('gemini-2.5-flash');
+  });
+});

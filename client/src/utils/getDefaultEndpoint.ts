@@ -6,6 +6,7 @@ import type {
 } from 'librechat-data-provider';
 import { getLocalStorageItems } from './localStorage';
 import { mapEndpoints } from './endpoints';
+import { DEFAULT_CHAT_ENDPOINT } from './defaultChatTarget';
 
 type TConvoSetup = Partial<TPreset> | Partial<TConversation>;
 
@@ -51,6 +52,18 @@ const getDefinedEndpoint = (endpointsConfig: TEndpointsConfig) => {
   return endpoints.find((e) => Object.hasOwn(endpointsConfig ?? {}, e));
 };
 
+
+// MindFerry fresh-profile default: when no preset/conversation endpoint and
+// no saved last setup resolved above, prefer the Anthropic default chat
+// target over whichever endpoint happens to sort first in the config
+// (e.g. agents, which has no model catalogue and would leave a new chat
+// with no model selected).
+const getMindFerryDefaultEndpoint = (endpointsConfig: TEndpointsConfig) => {
+  return endpointsConfig?.[DEFAULT_CHAT_ENDPOINT] != null
+    ? (DEFAULT_CHAT_ENDPOINT as EModelEndpoint)
+    : null;
+};
+
 const getDefaultEndpoint = ({
   convoSetup,
   endpointsConfig,
@@ -58,6 +71,7 @@ const getDefaultEndpoint = ({
   return (
     getEndpointFromSetup(convoSetup, endpointsConfig) ||
     getEndpointFromLocalStorage(endpointsConfig) ||
+    getMindFerryDefaultEndpoint(endpointsConfig) ||
     getDefinedEndpoint(endpointsConfig)
   );
 };

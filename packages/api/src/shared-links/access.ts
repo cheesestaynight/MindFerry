@@ -20,6 +20,7 @@ interface RawSharedLink {
   shareId?: string;
   tenantId?: string;
   isPublic?: boolean;
+  publicEnabledAt?: Date;
   expiredAt?: Date;
 }
 
@@ -112,18 +113,27 @@ export function createSharedLinkAccessMiddleware(deps: SharedLinkAccessDeps) {
 
     await runWithTenant(async () => {
       const isLegacy = 'isPublic' in rawShare;
+      let publicEnabledAt = rawShare.publicEnabledAt;
 
       if (isLegacy) {
         if (!isAutoMigrateEnabled()) {
           res.status(403).json({ message: 'Legacy shared link requires migration' });
           return;
         }
-        await autoMigrateLegacyLink(rawShare);
+        // B5: the in-memory copy predates the migration, so mirror a
+        // public migration here; the gate below keys on publicEnabledAt.
+        if (await autoMigrateLegacyLink(rawShare)) {
+          publicEnabledAt = new Date();
+        }
       }
 
       const publicGranted = await hasPublicViewPermission(resourceId);
 
-      if (publicGranted) {
+      // B5: a PUBLIC grant alone does not make a link public. Only links the
+      // owner explicitly enabled (publicEnabledAt set) may be viewed without
+      // signing in; a stale grant left by a failed disable cannot reopen one.
+      const isPublicLink = publicGranted && publicEnabledAt != null;
+      if (isPublicLink) {
         if (isEnabled(process.env.ALLOW_SHARED_LINKS_PUBLIC)) {
           continueRequest();
           return;

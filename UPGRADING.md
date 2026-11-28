@@ -1,13 +1,13 @@
-# Upgrading LibreChat
+# Upgrading MindFerry
 
 ## Native-only web search after v0.8.8-rc2
 
-Since v0.8.8-rc3 (#15875), `WEB_SEARCH.USE` authorizes both LibreChat's
+Since v0.8.8-rc3 (#15875), `WEB_SEARCH.USE` authorizes both MindFerry's
 external search pipeline and provider-native search. `interface.webSearch: false`
 sets that permission to `false` for `USER` and `ADMIN`. Removing the YAML field
 preserves the stored denial; it does not restore the default grant.
 
-For native search without LibreChat's external pipeline:
+For native search without MindFerry's external pipeline:
 
 1. Explicitly set `interface.webSearch: true` and restart the API to restore
    `USER` and `ADMIN` grants. This enables both roles, not just the affected user.
@@ -79,7 +79,7 @@ run it automatically. Use the updated code/image containing this command. For a
 source checkout, install dependencies and build the packages first (`npm run
 build:packages`).
 
-1. Back up MongoDB and stop all LibreChat API replicas and workers that write to
+1. Back up MongoDB and stop all MindFerry API replicas and workers that write to
    the database. Keep MongoDB available throughout the migration.
 2. Preview known legacy unique indexes using the deployment's `MONGO_URI` and
    connection settings from `.env`:

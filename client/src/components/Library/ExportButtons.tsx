@@ -1,6 +1,6 @@
 import { Download } from 'lucide-react';
 import { Button, useToastContext } from '@librechat/client';
-import { useExportLibraryHighlightsMutation } from '~/data-provider';
+import { useExportLibraryHighlightsMutation, useGetBillingSubscription } from '~/data-provider';
 import { NotificationSeverity } from '~/common';
 import { saveBlob } from '~/utils/saveBlob';
 import { useLocalize } from '~/hooks';
@@ -18,6 +18,8 @@ const FORMATS: ReadonlyArray<{
 export default function ExportButtons({ documentId }: { documentId?: string }) {
   const localize = useLocalize();
   const { showToast } = useToastContext();
+  const { data: subscription } = useGetBillingSubscription();
+  const proGate = subscription !== undefined && subscription.isPro !== true;
   const exportFile = useExportLibraryHighlightsMutation({
     onSuccess: ({ blob, filename }) => saveBlob(blob, filename),
     onError: () =>
@@ -40,7 +42,8 @@ export default function ExportButtons({ documentId }: { documentId?: string }) {
           type="button"
           variant="ghost"
           size="sm"
-          disabled={exportFile.isLoading}
+          disabled={exportFile.isLoading || proGate}
+          title={proGate ? localize('com_billing_export_pro_only') : undefined}
           aria-label={`${localize('com_library_export')}: ${localize(label)}`}
           onClick={() => exportFile.mutate({ format, documentId })}
         >

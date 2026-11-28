@@ -1,4 +1,5 @@
 import { logger } from '@librechat/data-schemas';
+import { isLibraryAskConversation, recordLlmCost } from '../library/costCaps';
 import { inputTokensIncludesCache, reconcileContextUsageFromEvent } from 'librechat-data-provider';
 import type {
   TCustomConfig,
@@ -970,6 +971,29 @@ export async function recordCollectedUsage(
       await bulkWriteTransactions({ user, docs: allDocs }, bulkWriteOps);
     } catch (err) {
       logger.error('[packages/api #recordCollectedUsage] Error in bulk write', err);
+    }
+  }
+
+  // B2 (cost caps): log and record the USD cost of this completion. Ask
+  // conversations count toward the caps; other chat is logged with feature
+  // chat and does not count toward them. Ask conversations are recognised
+  // by their library-ask tag (set when Ask creates the conversation); the
+  // library-ask-* id prefix is kept as a fast path.
+  if (input_tokens > 0 || total_output_tokens > 0) {
+    try {
+      const isAsk =
+        conversationId.startsWith('library-ask-') ||
+        (await isLibraryAskConversation(conversationId));
+      await recordLlmCost({
+        userId: user,
+        feature: isAsk ? 'ask' : 'chat',
+        model: model ?? 'unknown',
+        inputTokens: input_tokens,
+        outputTokens: total_output_tokens,
+        conversationId,
+      });
+    } catch (error) {
+      logger.error('[agents] Failed to record LLM cost', error);
     }
   }
 

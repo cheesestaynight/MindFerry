@@ -727,6 +727,32 @@ export const contextHubSchema = z
           })
           .optional(),
         /**
+         * B2 (cost caps): USD limits on LLM spend for Ask / summary / brief.
+         * perUserDailyUsd resets at 00:00 UTC; deploymentTotalUsd is cumulative
+         * across all users and never resets (raise it in librechat.yaml).
+         */
+        costCaps: z
+          .object({
+            perUserDailyUsd: z.number().min(0).default(2),
+            deploymentTotalUsd: z.number().min(0).default(100),
+          })
+          .default({}),
+      /**
+       * C1 (brief job): on-demand cited briefs from a user's saved documents.
+       * Off by default. maxSources caps the documents per brief, maxWords the
+       * brief body, maxQuoteWords the longest quote, costCapUsd the spend per
+       * brief (over the cap the job stops with quota_exceeded, never overspends).
+       */
+      brief: z
+        .object({
+          enabled: z.boolean().default(false),
+          maxSources: z.number().int().min(1).max(12).default(10),
+          maxWords: z.number().int().min(100).max(1200).default(1000),
+          maxQuoteWords: z.number().int().min(1).max(40).default(40),
+          costCapUsd: z.number().min(0).default(0.05),
+        })
+        .default({}),
+        /**
          * Public links to a document: anyone with the link can read it, without an account. Off by
          * default, because it republishes what people saved, in full, from this deployment's address.
          */
@@ -775,6 +801,78 @@ export type MCPDirectoryConfig = z.infer<typeof mcpDirectorySchema>;
 export type ContextHubConfig = z.infer<typeof contextHubSchema>;
 export type ContextHubGitTargetConfig = z.infer<typeof contextHubGitTargetSchema>;
 export type ContextHubSemanticSearchConfig = z.infer<typeof contextHubSemanticSearchSchema>;
+
+/**
+ * The agent bridge: lets an admin see the agents that share a task folder with MindFerry and hand
+ * them work, by writing task files into `<tasksDir>/inbox`. Off by default. The folder is mounted
+ * into the server at the same path the agents see, so the paths written into task files are valid
+ * for them. The server never runs commands and never touches Docker.
+ */
+export const agentBridgeSchema = z
+  .object({
+    enabled: z.boolean().default(false),
+    tasksDir: z.string().min(1).max(300).default('/home/deploy/tasks'),
+    /** Longest task text a person can submit, in characters. */
+    maxTaskChars: z.number().int().min(100).max(8000).default(2000),
+    /** Largest result file shown, in bytes; a longer one is cut. */
+    maxResultBytes: z.number().int().min(1024).max(1_048_576).default(131_072),
+    /** How many of the newest tasks the page lists. */
+    listLimit: z.number().int().min(10).max(500).default(100),
+    /** Tasks one person may create per hour. */
+    createPerHour: z.number().int().min(1).max(200).default(10),
+    /** A status snapshot older than this is shown as unknown rather than trusted. */
+    statusStaleSeconds: z.number().int().min(60).max(3600).default(180),
+    /** Links to the agents' own dashboards (they listen on localhost of the host). */
+    dashboards: z
+      .array(
+        z.object({
+          name: z.string().min(1).max(60),
+          url: z
+            .string()
+            .max(300)
+            .regex(/^https?:\/\//i),
+        }),
+      )
+      .max(8)
+      .default([]),
+    /** The command that opens the tunnel to those dashboards, shown as a hint. */
+    tunnelCommand: z.string().max(400).optional(),
+    /** Read each agent result before it is shown: hide anything that looks like a secret and flag
+     *  claims, links and hidden characters worth a second look. Costs no model call. */
+    scanResults: z.boolean().default(true),
+    /** Named roles that run as in-app agents; off until `roles.enabled` is set. */
+    roles: z
+      .object({
+        enabled: z.boolean().default(false),
+        /** Runs one role may start per day, counted only when the model is really called. */
+        dailyCapPerRole: z.number().int().min(1).max(1000).default(6),
+        /** Runs the whole team may start per day. */
+        dailyCapTeam: z.number().int().min(1).max(5000).default(25),
+        /** Assignments one person may start per hour. */
+        assignPerHour: z.number().int().min(1).max(500).default(20),
+        /** Longest standing brief for a role, in characters. */
+        maxBriefChars: z.number().int().min(100).max(16000).default(4000),
+        /** Roles one person may keep. */
+        maxRoles: z.number().int().min(1).max(100).default(12),
+        /** Roles that run on the VPS agents (file protocol) stay locked until this is set. */
+        fileRolesEnabled: z.boolean().default(false),
+      })
+      .default({}),
+    /** A queue where work waits for a person to approve it before it is handed to a role. It
+     *  needs `roles.enabled`, because an approval hands the work over as an assignment. */
+    approvals: z
+      .object({
+        enabled: z.boolean().default(false),
+        /** Hours a proposal waits before it expires unapproved. */
+        expiryHours: z.number().int().min(1).max(720).default(72),
+        /** Proposals one person may have waiting at once. */
+        maxPending: z.number().int().min(1).max(200).default(20),
+      })
+      .default({}),
+  })
+  .optional();
+
+export type AgentBridgeConfig = z.infer<typeof agentBridgeSchema>;
 
 /**
  * Bridges one Slack workspace's messages to one LibreChat agent, over the
@@ -2981,6 +3079,13 @@ export const interfaceSchema = z
           share: z.boolean().optional(),
           public: z.boolean().optional(),
           snapshotFiles: z.boolean().optional(),
+          publicLinks: z
+            .object({
+              defaultPublic: z.boolean().optional(),
+              requireConfirmation: z.boolean().optional(),
+              maxEnablesPerHour: z.number().int().min(0).optional(),
+            })
+            .optional(),
         }),
       ])
       .optional(),
@@ -3365,6 +3470,9 @@ export type TStartupConfig = {
   contextHubEnabled?: boolean;
   /** Whether the operator has turned on the reading library (`contextHub.library.enabled`). */
   libraryEnabled?: boolean;
+  /** Whether the operator has turned on the agent bridge (`agentBridge.enabled`). A flag only: the
+   *  page itself is admin-only and answers nothing to anyone else. */
+  agentBridgeEnabled?: boolean;
   /** Conversation-owned code-environment decision protocol supported by the API.
    * Clients must not emit selection-less decisions unless this is advertised. */
   codeEnvironmentDecisionVersion?: typeof CODE_ENVIRONMENT_DECISION_VERSION;
@@ -4065,6 +4173,17 @@ export const toolCallPreviewsConfigSchema = z.object({
 
 export type TToolCallPreviewsConfig = z.infer<typeof toolCallPreviewsConfigSchema>;
 
+export const contextApiSchema = z
+  .object({
+    enabled: z.boolean().default(false),
+    storeId: z.string().default('vps-prod'),
+    rateLimitPerMinute: z.number().int().positive().default(60),
+    maxLimit: z.number().int().positive().default(20),
+    snippetChars: z.number().int().positive().default(300),
+    maxBodyChars: z.number().int().positive().default(20000),
+  })
+  .strict();
+
 export const configSchema = z.object({
   version: z.string(),
   permissions: z.object({ maxWriteAttempts: permissionWriteAttemptsSchema }).optional(),
@@ -4084,6 +4203,8 @@ export const configSchema = z.object({
   summarization: summarizationConfigSchema.optional(),
   skillSync: skillSyncConfigSchema,
   contextHub: contextHubSchema,
+  context: contextApiSchema.default({}),
+  agentBridge: agentBridgeSchema,
   mcpDirectory: mcpDirectorySchema,
   channels: channelsSchema,
   secureImageLinks: z.boolean().optional(),

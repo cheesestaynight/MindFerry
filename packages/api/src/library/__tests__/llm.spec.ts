@@ -2,11 +2,12 @@ import type { ServerRequest } from '../../types/http';
 import { createLibraryTextGenerator, LibraryModelError } from '../llm';
 
 const mockInvoke = jest.fn();
+const mockInitializeModel = jest.fn();
 const mockGetOptions = jest.fn();
 
 jest.mock('@librechat/agents', () => ({
   Providers: { OPENAI: 'openai', AZURE: 'azure', GOOGLE: 'google', VERTEXAI: 'vertexai' },
-  initializeModel: () => ({ invoke: mockInvoke }),
+  initializeModel: (...args: any[]) => mockInitializeModel(...args),
 }));
 jest.mock('~/endpoints/config/providers', () => ({
   getProviderConfig: ({ provider }: { provider: string }) => {
@@ -39,6 +40,7 @@ const request = { endpoint: 'openAI', model: 'gpt-4o-mini', prompt: 'Summarize' 
 beforeEach(() => {
   jest.clearAllMocks();
   mockGetOptions.mockResolvedValue({ llmConfig: { model: 'gpt-4o-mini', maxTokens: 64000 } });
+  mockInitializeModel.mockReturnValue({ invoke: mockInvoke });
   mockInvoke.mockResolvedValue({
     content: [{ type: 'text', text: 'A summary.' }],
     usage_metadata: { input_tokens: 120, output_tokens: 30 },
@@ -58,6 +60,14 @@ describe('library text generator', () => {
       expect.objectContaining({ user: 'u1', model: 'gpt-4o-mini', context: 'library-summary' }),
       { promptTokens: 120, completionTokens: 30 },
     );
+  });
+
+  it('honours a per-call maxTokens and defaults to 1024', async () => {
+    const generate = createLibraryTextGenerator({ db });
+    await generate(req(), { ...request, maxTokens: 3000 });
+    expect(mockInitializeModel.mock.calls[0][0].clientOptions.maxTokens).toBe(3000);
+    await generate(req(), request);
+    expect(mockInitializeModel.mock.calls[1][0].clientOptions.maxTokens).toBe(1024);
   });
 
   it('turns away a person with no credits left, before any model is called', async () => {

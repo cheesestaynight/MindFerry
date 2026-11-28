@@ -2897,6 +2897,53 @@ describe('contextHub.library', () => {
   });
 });
 
+describe('contextHub.library.brief', () => {
+  it('is off by default and keeps the library on', () => {
+    const result = contextHubSchema.parse({ library: { enabled: true } });
+    expect(result?.library.brief.enabled).toBe(false);
+    expect(result?.library.enabled).toBe(true);
+  });
+
+  it('defaults to ten sources, a thousand words, and a five-cent cap', () => {
+    const brief = contextHubSchema.parse({ library: { brief: {} } })?.library.brief;
+    expect(brief).toEqual({
+      enabled: false,
+      maxSources: 10,
+      maxWords: 1000,
+      maxQuoteWords: 40,
+      costCapUsd: 0.05,
+    });
+  });
+
+  it('lets an operator enable it and choose its limits', () => {
+    const brief = contextHubSchema.parse({
+      library: {
+        brief: { enabled: true, maxSources: 3, maxWords: 800, maxQuoteWords: 20, costCapUsd: 0.02 },
+      },
+    })?.library.brief;
+    expect(brief).toEqual({
+      enabled: true,
+      maxSources: 3,
+      maxWords: 800,
+      maxQuoteWords: 20,
+      costCapUsd: 0.02,
+    });
+  });
+
+  it.each([
+    { maxSources: 0 },
+    { maxSources: 13 },
+    { maxWords: 99 },
+    { maxWords: 1201 },
+    { maxQuoteWords: 0 },
+    { maxQuoteWords: 41 },
+    { costCapUsd: -0.01 },
+  ])('rejects %p', (brief) => {
+    expect(contextHubSchema.safeParse({ library: { brief } }).success).toBe(false);
+  });
+});
+
+
 describe('contextHub.library.isolation', () => {
   it('defaults to parsing in a separate process with conservative limits', () => {
     const isolation = contextHubSchema.parse({ library: { enabled: true } })?.library.isolation;

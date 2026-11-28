@@ -8,6 +8,8 @@ import { useActivePanel, resolveActivePanel, DEFAULT_PANEL } from '~/Providers';
 import AgentMarketplaceButton from '~/components/Nav/AgentMarketplaceButton';
 import { CLOSE_SIDEBAR_ID } from '~/components/Chat/Menus/OpenSidebar';
 import LibraryButton from '~/components/Nav/LibraryButton';
+import UpgradeButton from '~/components/Nav/UpgradeButton';
+import BridgeButton from '~/components/Nav/BridgeButton';
 import { lazyWithRecovery } from '~/lib/assets/lazy';
 import useNewChat from '~/hooks/Chat/useNewChat';
 import { useLocalize } from '~/hooks';
@@ -145,6 +147,8 @@ function ExpandedPanel({
   const { active, setActive } = useActivePanel();
   const effectiveActive = resolveActivePanel(active, links);
   const isInsightsRoute = location.pathname.startsWith('/insights');
+const isBridgeRoute = location.pathname.startsWith('/bridge');
+const isLibraryRoute = location.pathname.startsWith('/library');
 
   const toggleLabel = expanded ? 'com_nav_close_sidebar' : 'com_nav_open_sidebar';
   const toggleClick = expanded ? onCollapse : onExpand;
@@ -175,6 +179,8 @@ function ExpandedPanel({
       <NewChatButton setActive={setActive} switchToHistory={switchToHistory} />
       <AgentMarketplaceButton />
       <LibraryButton />
+      <UpgradeButton />
+      <BridgeButton />
       <div className="border-border-inset mx-2 border-b" />
       <div className="flex flex-col gap-1 overflow-y-auto">
         {links.map((link) => (
@@ -184,7 +190,10 @@ function ExpandedPanel({
             isActive={
               link.id === 'insights'
                 ? isInsightsRoute
-                : !isInsightsRoute && link.id === effectiveActive
+                : !isInsightsRoute &&
+                  !isBridgeRoute &&
+                  !isLibraryRoute &&
+                  link.id === effectiveActive
             }
             expanded={expanded ?? true}
             setActive={setActive}

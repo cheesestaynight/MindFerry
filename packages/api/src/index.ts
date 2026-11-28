@@ -9,6 +9,7 @@ export * from './credentials';
 export * from './artifacts';
 /* Admin */
 export * from './admin';
+export * from './billing';
 export * from './cdn';
 export * from './code';
 export * from './pulls';
@@ -48,7 +49,9 @@ export * from './mcp/icons';
 export * from './mcp/directory';
 /* Context Hub */
 export * from './hub';
+export * from './context';
 export * from './library';
+export * from './bridge';
 export * from './channels';
 /* Utilities */
 export * from './mcp/utils';
@@ -129,6 +132,7 @@ export * from './shared-links/access';
 export * from './shared-links/service';
 export * from './shared-links/config';
 export * from './shared-links/http';
+export * from './shared-links/publicLinks';
 export * from './shared-links/protection';
 export * from './shared-links/session';
 /* Stream */

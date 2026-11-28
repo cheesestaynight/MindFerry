@@ -26,13 +26,14 @@ interface RawSharedLink {
   shareId?: string;
   tenantId?: string;
   isPublic?: boolean;
+  publicEnabledAt?: Date;
   expiredAt?: Date;
 }
 
-export async function autoMigrateLegacyLink(share: RawSharedLink): Promise<void> {
+export async function autoMigrateLegacyLink(share: RawSharedLink): Promise<boolean> {
   const shareId = share._id;
   if (!shareId) {
-    return;
+    return false;
   }
 
   const resourceId = shareId.toString();
@@ -107,12 +108,18 @@ export async function autoMigrateLegacyLink(share: RawSharedLink): Promise<void>
       ownerOk,
       publicOk,
     });
-    return;
+    return false;
   }
 
-  await mongoose.connection
-    .db!.collection('sharedlinks')
-    .updateOne({ _id: shareId }, { $unset: { isPublic: 1 } });
+  await mongoose.connection.db!.collection('sharedlinks').updateOne(
+    { _id: shareId },
+    {
+      $unset: { isPublic: 1 },
+      // B5: a legacy link that was public keeps its public state visible
+      // (GET /link reports isPublic from publicEnabledAt).
+      ...(needsPublicGrant && publicGranted ? { $set: { publicEnabledAt: new Date() } } : {}),
+    },
+  );
 
   logger.info('[autoMigrateLegacyLink] Migrated legacy shared link', {
     shareId: share.shareId,
@@ -120,6 +127,7 @@ export async function autoMigrateLegacyLink(share: RawSharedLink): Promise<void>
     ownerGranted,
     publicGranted,
   });
+  return publicGranted;
 }
 
 export async function grantCreationPermissions(

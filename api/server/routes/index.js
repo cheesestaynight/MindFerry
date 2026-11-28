@@ -12,6 +12,7 @@ const adminRoles = require('./admin/roles');
 const adminSkills = require('./admin/skills');
 const adminUsers = require('./admin/users');
 const adminAuditLog = require('./admin/audit');
+const adminBilling = require('./admin/billing');
 const endpoints = require('./endpoints');
 const staticRoute = require('./static');
 const messages = require('./messages');
@@ -22,6 +23,7 @@ const prompts = require('./prompts');
 const schedules = require('./schedules');
 const skills = require('./skills');
 const balance = require('./balance');
+const billing = require('./billing');
 const actions = require('./actions');
 const apiKeys = require('./apiKeys');
 const banner = require('./banner');
@@ -42,7 +44,10 @@ const keys = require('./keys');
 const user = require('./user');
 const mcp = require('./mcp');
 const hub = require('./hub');
+const context = require('./context');
 const library = require('./library');
+const raindrop = require('./raindrop');
+const bridge = require('./bridge');
 const hubWellKnown = require('./hubWellKnown');
 const rum = require('./rum');
 const insights = require('./insights');
@@ -53,7 +58,10 @@ module.exports = {
   rum,
   mcp,
   hub,
+  context,
   library,
+  raindrop,
+  bridge,
   hubWellKnown,
   slackChannel,
   auth,
@@ -68,6 +76,7 @@ module.exports = {
   adminSkills,
   adminUsers,
   adminAuditLog,
+  adminBilling,
   keys,
   apiKeys,
   user,
@@ -91,6 +100,7 @@ module.exports = {
   actions,
   presets,
   balance,
+  billing,
   messages,
   memories,
   endpoints,

@@ -44,7 +44,7 @@ beforeAll(async () => {
   };
 
   canAccessSharedLink = createSharedLinkAccessMiddleware({ mongoose, aclService });
-});
+}, 60000);
 
 afterAll(async () => {
   await mongoose.disconnect();
@@ -101,6 +101,13 @@ async function grantPublicViewer(resourceId: Types.ObjectId) {
     accessRoleId: AccessRoleIds.SHARED_LINK_VIEWER,
     grantedBy: userId,
   });
+}
+
+/** B5: record the explicit public-enable marker on a link (the owner enabled it). */
+async function markLinkPublic(linkId: Types.ObjectId) {
+  await mongoose.connection
+    .db!.collection('sharedlinks')
+    .updateOne({ _id: linkId }, { $set: { publicEnabledAt: new Date() } });
 }
 
 async function grantUserViewer(resourceId: Types.ObjectId, uid: Types.ObjectId) {
@@ -176,6 +183,7 @@ describe('canAccessSharedLink', () => {
     test('returns 404 when share is expired but ACL still exists', async () => {
       const link = await createTestLink({ expiredAt: new Date('2020-01-01T00:00:00.000Z') });
       await grantPublicViewer(link._id);
+      await markLinkPublic(link._id);
       process.env.ALLOW_SHARED_LINKS_PUBLIC = 'true';
 
       const req = createReq({ params: { shareId: link.shareId } });
@@ -192,6 +200,7 @@ describe('canAccessSharedLink', () => {
     test('calls next() for anonymous access when ALLOW_SHARED_LINKS_PUBLIC is true', async () => {
       const link = await createTestLink();
       await grantPublicViewer(link._id);
+      await markLinkPublic(link._id);
       process.env.ALLOW_SHARED_LINKS_PUBLIC = 'true';
 
       const req = createReq({ params: { shareId: link.shareId } });
@@ -207,9 +216,26 @@ describe('canAccessSharedLink', () => {
       });
     });
 
+    test('B5: does not open anonymous access for a PUBLIC grant without publicEnabledAt', async () => {
+      process.env.ALLOW_SHARED_LINKS_PUBLIC = 'true';
+      const link = await createTestLink();
+      // PUBLIC grant only, no enable marker: the link was never explicitly
+      // enabled, so a stale grant must not make it public.
+      await grantPublicViewer(link._id);
+
+      const req = createReq({ params: { shareId: link.shareId } });
+      const res = createRes();
+      const next = jest.fn();
+      await canAccessSharedLink(req, res, next as unknown as NextFunction);
+
+      expect(res._status).toBe(401);
+      expect(next).not.toHaveBeenCalled();
+    });
+
     test('returns 401 for anonymous access when ALLOW_SHARED_LINKS_PUBLIC is not set', async () => {
       const link = await createTestLink();
       await grantPublicViewer(link._id);
+      await markLinkPublic(link._id);
 
       const req = createReq({ params: { shareId: link.shareId } });
       const res = createRes();
@@ -223,6 +249,7 @@ describe('canAccessSharedLink', () => {
     test('calls next() for authenticated access to public link even without ALLOW_SHARED_LINKS_PUBLIC', async () => {
       const link = await createTestLink();
       await grantPublicViewer(link._id);
+      await markLinkPublic(link._id);
 
       const req = createReq({
         params: { shareId: link.shareId },

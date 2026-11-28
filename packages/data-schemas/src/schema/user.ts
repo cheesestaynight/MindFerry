@@ -226,6 +226,37 @@ const userSchema: Schema<IUser> = new Schema<IUser>(
       type: String,
       index: true,
     },
+    // MindFerry billing v1: subscription fields (Stripe-backed, see packages/api/src/billing/pricing.ts).
+    stripeCustomerId: {
+      type: String,
+      select: false,
+    },
+    stripeSubscriptionId: {
+      type: String,
+      select: false,
+    },
+    subscriptionStatus: {
+      type: String,
+      enum: ['free', 'trialing', 'active', 'past_due', 'canceled', 'incomplete'],
+      default: 'free',
+    },
+    subscriptionPlan: {
+      type: String,
+      enum: ['free', 'pro', 'founding'],
+      default: 'free',
+    },
+    currentPeriodEnd: {
+      type: Date,
+    },
+    trialEnd: {
+      type: Date,
+    },
+    graceUntil: {
+      type: Date,
+    },
+    foundingLockedUntil: {
+      type: Date,
+    },
   },
   { timestamps: true },
 );

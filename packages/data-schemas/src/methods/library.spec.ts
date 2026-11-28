@@ -160,6 +160,67 @@ describe('listing and search', () => {
   });
 });
 
+describe('search ranking', () => {
+  const query = 'How does Claude Code compare to Codex and Gemini CLI?';
+  const filler = (n: number) => ' filler'.repeat(n);
+
+  it('ranks a longer substantive document above a shorter denser one, and keeps a thin post last', async () => {
+    await methods.saveLibraryDocument(
+      userA,
+      doc({
+        urlKey: 'rank-long',
+        title: 'Claude Code Codex guide',
+        text: `Claude Code Codex${filler(179)}`,
+        wordCount: 182,
+      }),
+    );
+    await methods.saveLibraryDocument(
+      userA,
+      doc({
+        urlKey: 'rank-dense',
+        title: 'Claude Code Codex guide',
+        text: `Claude Code Codex Claude Code Codex${filler(54)}`,
+        wordCount: 60,
+      }),
+    );
+    await methods.saveLibraryDocument(
+      userA,
+      doc({
+        urlKey: 'rank-thin',
+        title: 'Claude Code Codex guide',
+        text: `Claude Code Codex${filler(25)}`,
+        wordCount: 28,
+      }),
+    );
+    const found = await methods.searchLibraryDocuments(userA, query, 10);
+    expect(found.map((d) => d.urlKey)).toEqual(['rank-long', 'rank-dense', 'rank-thin']);
+    expect(found.map((d) => d.wordCount)).toEqual([182, 60, 28]);
+  });
+
+  it('ranks a document that covers more query terms above one that covers fewer at the same length', async () => {
+    await methods.saveLibraryDocument(
+      userA,
+      doc({
+        urlKey: 'rank-broad',
+        title: 'Claude Code Codex Gemini guide',
+        text: `Claude Code Codex Gemini${filler(116)}`,
+        wordCount: 120,
+      }),
+    );
+    await methods.saveLibraryDocument(
+      userA,
+      doc({
+        urlKey: 'rank-narrow',
+        title: 'Claude Code guide',
+        text: `Claude Code${filler(118)}`,
+        wordCount: 120,
+      }),
+    );
+    const found = await methods.searchLibraryDocuments(userA, query, 10);
+    expect(found.map((d) => d.urlKey)).toEqual(['rank-broad', 'rank-narrow']);
+  });
+});
+
 describe('ownership', () => {
   it("hides, refuses to update and refuses to delete another user's document", async () => {
     const { document } = await methods.saveLibraryDocument(userA, doc());

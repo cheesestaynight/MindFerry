@@ -22,7 +22,7 @@ export default function MemoryList({
   }
 
   return (
-    <div className="space-y-2" role="list" aria-label={localize('com_ui_memories')}>
+    <div className="space-y-2" role="list" aria-label={localize('com_ui_memory')}>
       {memories.map((memory) => (
         <div key={getMemoryListKey(memory)} role="listitem">
           <MemoryCard memory={memory} hasUpdateAccess={hasUpdateAccess} />

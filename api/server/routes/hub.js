@@ -28,6 +28,7 @@ const {
   requireHubMcpEnabled,
   generateCheckAccess,
   restoreTenantContextFromReq,
+  requirePro,
 } = require('@librechat/api');
 const { storage, importFileFilter } = require('~/server/routes/files/multer');
 const { configMiddleware, requireJwtAuth } = require('~/server/middleware');
@@ -160,6 +161,7 @@ router.get(
   requireJwtAuth,
   configMiddleware,
   contextHubBrowseLimiter,
+  requirePro('archiveSearch'),
   listThreadsHandler,
 );
 router.get(
@@ -167,6 +169,7 @@ router.get(
   requireJwtAuth,
   configMiddleware,
   contextHubBrowseLimiter,
+  requirePro('archiveSearch'),
   getThreadHandler,
 );
 /**

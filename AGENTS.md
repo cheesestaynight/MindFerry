@@ -1,4 +1,4 @@
-# LibreChat contributor and agent guidance
+# MindFerry contributor and agent guidance
 
 `AGENTS.md` is the repository's contributor guidance. Backend code lives in `packages/api`
 (TypeScript) and `packages/data-schemas` (database methods); `api` is legacy Express wiring.

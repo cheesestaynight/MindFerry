@@ -901,6 +901,17 @@ function getMessagesUpToTarget(messages: t.IMessage[], targetMessageId: string):
 /** Factory function that takes mongoose instance and returns the methods */
 export function createShareMethods(mongoose: typeof import('mongoose')): {
   getSharedLink: (user: string, conversationId: string) => Promise<t.GetShareLinkResult>;
+  getSharedLinkByShareId: (
+    shareId: string,
+    user: string,
+  ) => Promise<t.SharedLinkVisibilityResult | null>;
+  countPublicLinkEnables: (user: string, since: Date) => Promise<number>;
+  setSharedLinkPublicVisibility: (
+    shareId: string,
+    user: string,
+    isPublic: boolean,
+    publicEnabledAt?: Date | null,
+  ) => Promise<t.SharedLinkVisibilityResult>;
   getSharedLinks: (
     user: string,
     pageParam?: Date | string,
@@ -1402,12 +1413,13 @@ export function createShareMethods(mongoose: typeof import('mongoose')): {
         user,
         ...activeExpirationFilter<t.ISharedLink>(),
       })
-        .select('shareId targetMessageId snapshotFiles _id')
+        .select('shareId targetMessageId snapshotFiles publicEnabledAt _id')
         .sort({ updatedAt: -1 })
         .lean()) as {
         shareId?: string;
         targetMessageId?: string;
         snapshotFiles?: boolean;
+        publicEnabledAt?: Date;
         _id?: import('mongoose').Types.ObjectId;
       } | null;
 
@@ -1420,6 +1432,8 @@ export function createShareMethods(mongoose: typeof import('mongoose')): {
         shareId: share.shareId || null,
         targetMessageId: share.targetMessageId,
         snapshotFiles: share.snapshotFiles,
+        isPublic: share.publicEnabledAt != null,
+        publicEnabledAt: share.publicEnabledAt ?? null,
         success: true,
       };
     } catch (error) {
@@ -1435,6 +1449,87 @@ export function createShareMethods(mongoose: typeof import('mongoose')): {
   /**
    * Update a shared link with new messages
    */
+  /**
+   * B5: fetch a single share owned by `user` by its public token.
+   * Used by the public-visibility endpoints so only the owner can change it.
+   */
+  async function getSharedLinkByShareId(shareId: string, user: string) {
+  const SharedLink = mongoose.models.SharedLink as Model<t.ISharedLink>;
+    const share = (await SharedLink.findOne({
+      shareId,
+      user,
+      ...activeExpirationFilter<t.ISharedLink>(),
+    })
+      .select('_id shareId conversationId publicEnabledAt expiredAt')
+      .lean()) as {
+      _id?: Types.ObjectId;
+      shareId?: string;
+      conversationId?: string;
+      publicEnabledAt?: Date;
+      expiredAt?: Date;
+    } | null;
+    if (!share) {
+      return null;
+    }
+    return {
+      _id: share._id?.toString(),
+      shareId: share.shareId || null,
+      conversationId: share.conversationId,
+      isPublic: share.publicEnabledAt != null,
+      publicEnabledAt: share.publicEnabledAt ?? null,
+      expiredAt: share.expiredAt ?? null,
+    };
+  }
+
+  /**
+   * B5: count how many times `user` enabled public sharing since `since`.
+   * Backs the per-user public-link rate limit.
+   */
+  async function countPublicLinkEnables(user: string, since: Date): Promise<number> {
+  const SharedLink = mongoose.models.SharedLink as Model<t.ISharedLink>;
+    return SharedLink.countDocuments({
+      user,
+      publicEnabledAt: { $gte: since },
+    });
+  }
+
+  /**
+   * B5: flip the public flag on a share owned by `user`.
+   * Enabling records when it happened (rate-limit accounting); disabling clears it.
+   */
+  async function setSharedLinkPublicVisibility(
+    shareId: string,
+    user: string,
+    isPublic: boolean,
+    publicEnabledAt?: Date | null,
+  ) {
+  const SharedLink = mongoose.models.SharedLink as Model<t.ISharedLink>;
+    const update = isPublic
+      ? { $set: { publicEnabledAt: publicEnabledAt ?? new Date() } }
+      : { $unset: { publicEnabledAt: '' } };
+    const updated = (await SharedLink.findOneAndUpdate({ shareId, user }, update, {
+      new: true,
+      runValidators: true,
+    }).lean()) as {
+      _id?: Types.ObjectId;
+      shareId?: string;
+      conversationId?: string;
+      publicEnabledAt?: Date;
+      expiredAt?: Date;
+    } | null;
+    if (!updated) {
+      throw new ShareServiceError('Share not found', 'SHARE_NOT_FOUND');
+    }
+    return {
+      _id: updated._id?.toString(),
+      shareId: updated.shareId || null,
+      conversationId: updated.conversationId,
+      isPublic: updated.publicEnabledAt != null,
+      publicEnabledAt: updated.publicEnabledAt ?? null,
+      expiredAt: updated.expiredAt ?? null,
+    };
+  }
+
   async function updateSharedLink(
     user: string,
     shareId: string,
@@ -1678,6 +1773,9 @@ export function createShareMethods(mongoose: typeof import('mongoose')): {
     backfillSharedLinkFiles,
     deleteAllSharedLinks,
     deleteConvoSharedLink,
+    getSharedLinkByShareId,
+    countPublicLinkEnables,
+    setSharedLinkPublicVisibility,
   };
 }
 
