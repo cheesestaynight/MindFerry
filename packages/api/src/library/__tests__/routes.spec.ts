@@ -392,4 +392,42 @@ describe('followed feeds', () => {
     await ctx.handlers.list(req({ query: { tag: 'psych' } }), out.response);
     expect((out.out.body as { documents: unknown[] }).documents).toHaveLength(1);
   });
+
+  it('filters the document list by kind, including video and manual', async () => {
+    const ctx = setup();
+    await ctx.service.saveFromHtml('u1', 'https://x.test/a', HTML);
+    const base = {
+      normalizedUrl: 'https://skyloom.boetha.com/clips/1',
+      contentHtml: '',
+      text: '',
+      contentHash: 'a'.repeat(64),
+      wordCount: 0,
+      readingMinutes: 1,
+      fetchedAt: new Date(),
+    };
+    await ctx.methods.saveLibraryDocument('u1', {
+      ...base,
+      urlKey: 'skyloom:clip-1',
+      title: 'A cozy cat cafe',
+      kind: 'video',
+      source: { provider: 'skyloom' },
+    });
+    await ctx.methods.saveLibraryDocument('u1', {
+      ...base,
+      urlKey: 'manual:guide-1',
+      normalizedUrl: 'https://example.test/guide',
+      title: 'Field guide',
+      kind: 'manual',
+    });
+    for (const [kind, expected] of [
+      ['video', 1],
+      ['manual', 1],
+      ['article', 1],
+      ['nonsense', 3],
+    ] as const) {
+      const out = res();
+      await ctx.handlers.list(req({ query: { kind } }), out.response);
+      expect((out.out.body as { documents: unknown[] }).documents).toHaveLength(expected);
+    }
+  });
 });
