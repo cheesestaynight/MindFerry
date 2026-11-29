@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import type {
   TBridgeImportResponse,
   TBridgeImportSkipReason,
@@ -11,6 +10,8 @@ import type {
   TBridgeProposalInput,
   TBridgeRolesErrorCode,
   TBridgeRun,
+  TVaultNoteApplyCode,
+  VaultNoteApplyResult,
 } from 'librechat-data-provider';
 import type {
   BridgeApprovalMethods,
@@ -21,16 +22,18 @@ import type {
 } from '@librechat/data-schemas';
 import type { RolesActor, RolesFailure, RolesResult } from '../roles/service';
 import type { BridgeSettings } from '../config';
+import { parseFollowUpsWithDrafts, parseVaultNoteDraftFromContent } from './vaultNote';
 import { hasHiddenChars } from '../scan/result';
 import { looksLikeSecret } from '../secrets';
-import { parseFollowUps } from './followups';
 import { toOneLine } from '../protocol';
+import { proposalHash } from './hash';
 
 export type ApprovalsFailure = {
   code: TBridgeApprovalsErrorCode;
   field?: string;
   cap?: number;
-  cause?: TBridgeRolesErrorCode;
+  /** For a failed hand-over: the role error. For a failed vault-note apply: the apply code. */
+  cause?: TBridgeRolesErrorCode | TVaultNoteApplyCode;
   proposal?: TBridgeProposal;
 };
 export type ApprovalsResult<T> = { ok: true; value: T } | { ok: false; error: ApprovalsFailure };
@@ -60,6 +63,16 @@ export interface ApprovalsDeps {
   ) => Promise<RolesResult<TBridgeAssignResponse>>;
   /** Reads an agent's result for a task, or null. Used to import its suggested follow-ups. */
   readResult?: (taskId: string) => Promise<{ status: string; text: string } | null>;
+  /**
+   * Applies an approved vault-note proposal to the Library. Built by the caller from the data
+   * methods; absent in tests that do not cover the apply path. The service only calls it for a
+   * stored proposal whose content carries a vault-note draft, after approval.
+   */
+  applyVaultNote?: (
+    userId: string,
+    proposalId: string,
+    hash: string,
+  ) => Promise<VaultNoteApplyResult>;
   now?: () => Date;
 }
 
@@ -72,11 +85,6 @@ const fail = <T>(
   extra: Omit<ApprovalsFailure, 'code'> = {},
 ): ApprovalsResult<T> => ({ ok: false, error: { code, ...extra } });
 const ok = <T>(value: T): ApprovalsResult<T> => ({ ok: true, value });
-
-/** Ties an approval to the role and the exact text that were shown. */
-export function proposalHash(roleId: string, content: string): string {
-  return createHash('sha256').update(`bridge-proposal-v1\n${roleId}\n${content}`).digest('hex');
-}
 
 const DECIDE_FAILURE: Record<
   'not_found' | 'not_pending' | 'hash_mismatch',
@@ -102,6 +110,7 @@ export function toProposal(record: BridgeProposalRecord): TBridgeProposal {
     status: record.status,
     ...(record.originTaskId ? { originTaskId: record.originTaskId } : {}),
     ...(record.runId ? { runId: record.runId } : {}),
+    ...(record.appliedAt ? { appliedAt: record.appliedAt.toISOString() } : {}),
     expiresAt: record.expiresAt.toISOString(),
     ...(record.decidedAt ? { decidedAt: record.decidedAt.toISOString() } : {}),
     createdAt: record.createdAt.toISOString(),
@@ -190,6 +199,7 @@ export function createApprovalsService(deps: ApprovalsDeps): ApprovalsService {
     role: BridgeRoleRecord,
     task: string,
     origin: Origin,
+    title?: string,
   ): Promise<ApprovalsResult<{ proposal: BridgeProposalRecord; created: boolean }>> {
     const settings = deps.getSettings();
     const at = now();
@@ -200,7 +210,7 @@ export function createApprovalsService(deps: ApprovalsDeps): ApprovalsService {
         roleId: role.id,
         roleSlug: role.slug,
         runtime: role.runtime,
-        title: toOneLine(task).slice(0, TITLE_CHARS),
+        title: (title ?? toOneLine(task)).slice(0, TITLE_CHARS),
         content: task,
         hash: proposalHash(role.id, task),
         dedupeKey: origin.dedupeKey,
@@ -271,7 +281,7 @@ export function createApprovalsService(deps: ApprovalsDeps): ApprovalsService {
     if (result.status !== 'DONE') {
       return fail('APPROVAL_INVALID', { field: 'status' });
     }
-    const found = parseFollowUps(result.text);
+    const found = parseFollowUpsWithDrafts(result.text);
     const roles = await methods.listBridgeRoles(actor.id);
     const proposals: TBridgeProposal[] = [];
     const skipped: TBridgeImportResponse['skipped'] = [];
@@ -287,28 +297,53 @@ export function createApprovalsService(deps: ApprovalsDeps): ApprovalsService {
       const role = roles.find((candidate) => candidate.slug === item.role);
       if (!role) {
         skip('role_unknown');
-      } else if (!usable(role)) {
+        continue;
+      }
+      if (!usable(role)) {
         skip('role_unavailable');
-      } else if (item.task.length > settings.maxTaskChars) {
+        continue;
+      }
+      // A vault-note draft rides under its item: the stored content is the one-line task, a
+      // blank line, and the fenced block verbatim. The whole stored content is what the length,
+      // secret and hidden-character checks judge, as with a person-typed proposal.
+      const content = item.draftBlock ? `${item.task}\n\n${item.draftBlock}` : item.task;
+      if (content.length > settings.maxTaskChars) {
         skip('too_long');
-      } else if (looksLikeSecret(item.task)) {
+        continue;
+      }
+      if (looksLikeSecret(content)) {
         skip('secret');
-      } else if (hasHiddenChars(item.task)) {
+        continue;
+      }
+      if (hasHiddenChars(content)) {
         skip('hidden');
-      } else {
-        const stored = await store(actor, role, item.task, {
+        continue;
+      }
+      if (item.draftBlock) {
+        const draft = parseVaultNoteDraftFromContent(item.draftBlock);
+        if (!draft || !draft.ok) {
+          skip('invalid_draft');
+          continue;
+        }
+      }
+      const stored = await store(
+        actor,
+        role,
+        content,
+        {
           source: 'result',
           dedupeKey: `result:${taskId}:${item.index}`,
           originTaskId: taskId,
-        });
-        if (!stored.ok) {
-          stop = true;
-          skip('limit');
-        } else {
-          proposals.push(toProposal(stored.value.proposal));
-          if (stored.value.created) {
-            added += 1;
-          }
+        },
+        item.task,
+      );
+      if (!stored.ok) {
+        stop = true;
+        skip('limit');
+      } else {
+        proposals.push(toProposal(stored.value.proposal));
+        if (stored.value.created) {
+          added += 1;
         }
       }
     }
@@ -411,8 +446,35 @@ export function createApprovalsService(deps: ApprovalsDeps): ApprovalsService {
     if (proposal.runId) {
       return ok({ proposal: toProposal(proposal) });
     }
+    if (proposal.appliedAt) {
+      // A retry after a successful apply: nothing runs again, nothing applies again.
+      return ok({ proposal: toProposal(proposal) });
+    }
     // The ledger line comes before the hand-over, and a retry after a crash finds it already there.
     await ensureAudit(actor.id, proposal, 'proposal_approved', actorName(actor));
+    // A vault-note draft is applied to the Library by the server, not handed to a role. The
+    // proposal stays approved when the apply fails, so the same retry that re-runs a failed
+    // hand-over re-applies it.
+    const settings = deps.getSettings();
+    if (settings.approvals.vaultNotes.enabled && deps.applyVaultNote) {
+      const draft = parseVaultNoteDraftFromContent(proposal.content);
+      if (draft) {
+        const applied = await deps.applyVaultNote(actor.id, proposal.id, proposal.hash);
+        if (!applied.ok) {
+          return fail('APPROVAL_APPLY_FAILED', {
+            cause: applied.error.code,
+            proposal: toProposal(proposal),
+          });
+        }
+        const after = await methods.getBridgeProposal(actor.id, proposal.id);
+        // The applier marks the proposal applied before it returns; the re-read should show
+        // it. If the mark is not visible yet, the response still says applied, at this time.
+        const shown = after?.appliedAt ? after : { ...proposal, appliedAt: now() };
+        return ok({
+          proposal: toProposal(shown),
+        });
+      }
+    }
     return handOver(actor, proposal);
   }
 

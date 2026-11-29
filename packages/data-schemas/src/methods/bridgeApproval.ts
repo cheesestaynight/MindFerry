@@ -35,7 +35,9 @@ type ProposalDoc = Pick<
   | 'createdAt'
   | 'updatedAt'
 > &
-  Partial<Pick<IBridgeProposal, 'dedupeKey' | 'originTaskId' | 'decidedAt' | 'decidedBy'>> & {
+  Partial<
+    Pick<IBridgeProposal, 'dedupeKey' | 'originTaskId' | 'decidedAt' | 'decidedBy' | 'appliedAt'>
+  > & {
     _id: Types.ObjectId;
     userId: Types.ObjectId;
     roleId: Types.ObjectId;
@@ -57,6 +59,7 @@ function toProposal(doc: ProposalDoc): BridgeProposalRecord {
     ...(doc.dedupeKey ? { dedupeKey: doc.dedupeKey } : {}),
     ...(doc.originTaskId ? { originTaskId: doc.originTaskId } : {}),
     ...(doc.runId ? { runId: String(doc.runId) } : {}),
+    ...(doc.appliedAt ? { appliedAt: doc.appliedAt } : {}),
     expiresAt: doc.expiresAt,
     ...(doc.decidedAt ? { decidedAt: doc.decidedAt } : {}),
     ...(doc.decidedBy ? { decidedBy: doc.decidedBy } : {}),
@@ -122,6 +125,15 @@ export interface BridgeApprovalMethods {
     userId: string,
     id: string,
     runId: string,
+  ): Promise<BridgeProposalRecord | null>;
+  /**
+   * Notes that an approved proposal's vault-note draft was applied to the Library, once. Returns
+   * null when the proposal is not approved or is already applied, so a retry never applies twice.
+   */
+  markBridgeProposalApplied(
+    userId: string,
+    id: string,
+    now?: Date,
   ): Promise<BridgeProposalRecord | null>;
   /** Moves every pending proposal past its time to `expired`; returns the ones moved. */
   expireBridgeProposals(userId: string, now?: Date): Promise<BridgeProposalRecord[]>;
@@ -311,6 +323,29 @@ export function createBridgeApprovalMethods(
     return doc ? toProposal(doc as unknown as ProposalDoc) : null;
   }
 
+  async function markBridgeProposalApplied(
+    userId: string,
+    id: string,
+    now: Date = new Date(),
+  ): Promise<BridgeProposalRecord | null> {
+    if (!isId(id)) {
+      return null;
+    }
+    const doc = await Proposal()
+      .findOneAndUpdate(
+        {
+          _id: id,
+          userId: new Types.ObjectId(userId),
+          status: 'approved',
+          appliedAt: { $exists: false },
+        },
+        { $set: { appliedAt: now } },
+        { new: true },
+      )
+      .lean();
+    return doc ? toProposal(doc as unknown as ProposalDoc) : null;
+  }
+
   async function expireBridgeProposals(
     userId: string,
     now: Date = new Date(),
@@ -377,6 +412,7 @@ export function createBridgeApprovalMethods(
     countPendingBridgeProposals,
     decideBridgeProposal,
     linkBridgeProposalRun,
+    markBridgeProposalApplied,
     expireBridgeProposals,
     appendBridgeAudit,
     listBridgeAudit,

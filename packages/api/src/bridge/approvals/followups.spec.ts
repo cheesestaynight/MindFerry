@@ -101,4 +101,73 @@ describe('parseFollowUps', () => {
     const found = parseFollowUps(doc(`## Proposed follow-ups\n- role: r1 | task: ${decomposed}`));
     expect(found.items[0].task).toBe(decomposed.normalize('NFC'));
   });
+
+  it('skips a fenced block without counting its lines as malformed', () => {
+    const found = parseFollowUps(
+      doc(
+        [
+          '## Proposed follow-ups',
+          '- role: r1 | task: Add a note.',
+          '```vault-note create',
+          '---',
+          'title: T',
+          '## a heading inside the draft',
+          '- role: r2 | task: Not an item.',
+          '```',
+          '- role: r3 | task: Second.',
+        ].join('\n'),
+      ),
+    );
+    expect(found.items.map((item) => item.role)).toEqual(['r1', 'r3']);
+    expect(found.malformed).toBe(0);
+  });
+
+  it('does not end the section at a heading inside a fenced block', () => {
+    const found = parseFollowUps(
+      doc(
+        [
+          '## Proposed follow-ups',
+          '- role: r1 | task: Add a note.',
+          '```vault-note create',
+          '## Not a real heading',
+          '```',
+          '- role: r2 | task: After the block.',
+          '## Sources',
+          '- role: r3 | task: Not mine.',
+        ].join('\n'),
+      ),
+    );
+    expect(found.items.map((item) => item.role)).toEqual(['r1', 'r2']);
+  });
+
+  it('drops a fenced block with no preceding item', () => {
+    const found = parseFollowUps(
+      doc(
+        [
+          '## Proposed follow-ups',
+          '```vault-note create',
+          'title: T',
+          '```',
+          '- role: r1 | task: Good.',
+        ].join('\n'),
+      ),
+    );
+    expect(found.items.map((item) => item.role)).toEqual(['r1']);
+    expect(found.malformed).toBe(0);
+  });
+
+  it('treats an unclosed fence as a plain task line', () => {
+    const found = parseFollowUps(
+      doc(
+        [
+          '## Proposed follow-ups',
+          '- role: r1 | task: Add a note.',
+          '```vault-note create',
+          'title: T',
+        ].join('\n'),
+      ),
+    );
+    expect(found.items.map((item) => item.role)).toEqual(['r1']);
+    expect(found.malformed).toBe(0);
+  });
 });

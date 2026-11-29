@@ -21,6 +21,8 @@ export interface IBridgeProposal extends Document {
   dedupeKey?: string;
   originTaskId?: string;
   runId?: Types.ObjectId;
+  /** When an approved vault-note draft was applied to the Library. */
+  appliedAt?: Date;
   expiresAt: Date;
   decidedAt?: Date;
   decidedBy?: string;
@@ -47,6 +49,7 @@ const bridgeProposalSchema: Schema<IBridgeProposal> = new Schema(
     dedupeKey: { type: String, maxlength: 200 },
     originTaskId: { type: String, maxlength: 200 },
     runId: { type: mongoose.Schema.Types.ObjectId, ref: 'BridgeRun' },
+    appliedAt: { type: Date },
     expiresAt: { type: Date, required: true },
     decidedAt: { type: Date },
     decidedBy: { type: String, maxlength: 100 },

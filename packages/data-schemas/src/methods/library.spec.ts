@@ -264,6 +264,16 @@ describe('ownership', () => {
     expect(await methods.listLibraryHighlights(userA, 'nope')).toEqual([]);
   });
 
+  it('finds a document by its dedupe key, only for its owner', async () => {
+    const { document } = await methods.saveLibraryDocument(userA, doc());
+    const found = await methods.getLibraryDocumentByUrlKey(userA, 'k1');
+    expect(found?.id).toBe(document.id);
+    expect(found?.title).toBe('Spaced repetition for engineers');
+    expect(await methods.getLibraryDocumentByUrlKey(userB, 'k1')).toBeNull();
+    expect(await methods.getLibraryDocumentByUrlKey(userA, 'missing')).toBeNull();
+    expect(await methods.getLibraryDocumentByUrlKey(userA, '')).toBeNull();
+  });
+
   it('refuses a highlight or progress on a document the user does not own', async () => {
     const { document } = await methods.saveLibraryDocument(userA, doc());
     expect(await methods.createLibraryHighlight(userB, highlight(document.id))).toBeNull();

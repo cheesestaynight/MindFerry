@@ -268,6 +268,8 @@ export type TBridgeProposal = {
   originTaskId?: string;
   /** The run an approval started. */
   runId?: string;
+  /** When an approved vault-note draft was applied to the Library. No run follows. */
+  appliedAt?: string;
   expiresAt: string;
   decidedAt?: string;
   createdAt: string;
@@ -300,6 +302,7 @@ export type TBridgeAuditAction =
   | 'proposal_approved'
   | 'proposal_denied'
   | 'proposal_expired'
+  | 'proposal_applied'
   | 'handed_over'
   | 'handover_failed';
 
@@ -320,6 +323,7 @@ export type TBridgeImportSkipReason =
   | 'too_long'
   | 'secret'
   | 'hidden'
+  | 'invalid_draft'
   | 'limit';
 
 export type TBridgeImportResponse = {
@@ -341,14 +345,31 @@ export type TBridgeApprovalsErrorCode =
   | 'APPROVAL_HASH_MISMATCH'
   | 'APPROVAL_LIMIT'
   | 'APPROVAL_ROLE_UNAVAILABLE'
-  | 'APPROVAL_HANDOVER_FAILED';
+  | 'APPROVAL_HANDOVER_FAILED'
+  | 'APPROVAL_APPLY_FAILED';
+
+/** Why an approved vault-note draft could not be applied to the Library. */
+export type TVaultNoteApplyCode =
+  | 'APPLY_NOT_APPROVED'
+  | 'APPLY_HASH_MISMATCH'
+  | 'APPLY_INVALID_DRAFT'
+  | 'APPLY_NOT_FOUND'
+  | 'APPLY_SOURCE_READONLY'
+  | 'APPLY_STALE'
+  | 'APPLY_CONFLICT'
+  | 'APPLY_CAP_REACHED';
+
+/** The apply gate's answer: the created or updated document, or the refusal code. */
+export type VaultNoteApplyResult =
+  | { ok: true; documentId?: string; alreadyApplied: boolean }
+  | { ok: false; error: { code: TVaultNoteApplyCode } };
 
 export type TBridgeApprovalsError = {
   error: TBridgeApprovalsErrorCode;
   field?: string;
   cap?: number;
-  /** For a failed hand-over: the role error that stopped it. */
-  cause?: TBridgeRolesErrorCode;
+  /** For a failed hand-over: the role error that stopped it. For a failed apply: the apply code. */
+  cause?: TBridgeRolesErrorCode | TVaultNoteApplyCode;
   /** For a failed hand-over the proposal stays approved and can be approved again to retry. */
   proposal?: TBridgeProposal;
 };

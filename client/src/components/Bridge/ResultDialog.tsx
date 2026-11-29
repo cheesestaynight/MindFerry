@@ -17,6 +17,7 @@ const SKIP_REASON: Record<string, TranslationKeys> = {
   too_long: 'com_bridge_import_reason_too_long',
   secret: 'com_bridge_import_reason_secret',
   hidden: 'com_bridge_import_reason_hidden',
+  invalid_draft: 'com_bridge_import_reason_invalid_draft',
   limit: 'com_bridge_import_reason_limit',
 };
 

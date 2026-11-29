@@ -276,6 +276,22 @@ describe('linking the run and expiring', () => {
     expect((await methods.getBridgeProposal(userA, p.id))?.runId).toBe(runId);
   });
 
+  it('marks an approved proposal applied once, and only an approved one', async () => {
+    const p = await made();
+    // Pending: not applied.
+    expect(await methods.markBridgeProposalApplied(userA, p.id, NOW)).toBeNull();
+    await methods.decideBridgeProposal(userA, p.id, 'approve', 'u', hash('a'), NOW);
+    const applied = await methods.markBridgeProposalApplied(userA, p.id, LATER);
+    expect(applied?.appliedAt).toEqual(LATER);
+    // A second mark is a no-op: the first appliedAt stands.
+    expect(await methods.markBridgeProposalApplied(userA, p.id, LATER)).toBeNull();
+    expect((await methods.getBridgeProposal(userA, p.id))?.appliedAt).toEqual(LATER);
+    // Another person's proposal is not theirs to mark.
+    const other = await made(userB);
+    await methods.decideBridgeProposal(userB, other.id, 'approve', 'u', hash('a'), NOW);
+    expect(await methods.markBridgeProposalApplied(userA, other.id, NOW)).toBeNull();
+  });
+
   it('expires only pending proposals past their time, and reports which', async () => {
     const old = await made(userA, { expiresAt: EARLIER });
     const fresh = await made(userA);

@@ -4,17 +4,19 @@ import type { TBridgeApprovalsErrorCode, TBridgeErrorCode } from 'librechat-data
 import type { Response } from 'express';
 import type { ApprovalMethods, ApprovalsFailure } from './service';
 import type { RolesServiceDeps } from '../roles/handlers';
+import type { VaultNoteApplierMethods } from './apply';
 import type { ServerRequest } from '../../types/http';
 import type { RolesActor } from '../roles/service';
 import { areApprovalsEnabled, getBridgeSettings } from '../config';
 import { getSafeErrorMetadata } from '../../utils/errors';
 import { buildRolesService } from '../roles/handlers';
 import { createApprovalsService } from './service';
+import { createVaultNoteApplier } from './apply';
 import { createBridgeStore } from '../store';
 import { isTaskId } from '../protocol';
 
 export type ApprovalsServiceDeps = Omit<RolesServiceDeps, 'methods'> & {
-  methods: RolesServiceDeps['methods'] & ApprovalMethods;
+  methods: RolesServiceDeps['methods'] & ApprovalMethods & VaultNoteApplierMethods;
 };
 
 const STATUS: Record<TBridgeApprovalsErrorCode, number> = {
@@ -27,6 +29,7 @@ const STATUS: Record<TBridgeApprovalsErrorCode, number> = {
   APPROVAL_LIMIT: 429,
   APPROVAL_ROLE_UNAVAILABLE: 409,
   APPROVAL_HANDOVER_FAILED: 502,
+  APPROVAL_APPLY_FAILED: 409,
 };
 
 const createSchema = z
@@ -86,10 +89,12 @@ export function createApprovalsHandlers(deps: ApprovalsServiceDeps): ApprovalsHa
         ...(actor.tenantId ? { tenantId: actor.tenantId } : {}),
       };
       const roles = buildRolesService(deps, settings);
+      const applyVaultNote = createVaultNoteApplier({ methods: deps.methods });
       const service = createApprovalsService({
         methods: deps.methods,
         getSettings: () => settings,
         handOver: (by, roleId, request) => roles.assign(by, roleId, request),
+        applyVaultNote,
         readResult: (taskId) =>
           (deps.createStore ?? createBridgeStore)(settings).readResult(taskId),
       });

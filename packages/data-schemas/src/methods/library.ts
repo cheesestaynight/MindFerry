@@ -50,13 +50,13 @@ import type {
   LibraryUnitTextResult,
 } from '~/types';
 import type { ILibraryHighlight } from '~/schema/libraryHighlight';
-import type { ILibraryBrief } from '~/schema/libraryBrief';
 import type { ILibraryDocument } from '~/schema/libraryDocument';
 import type { ILibraryProgress } from '~/schema/libraryProgress';
 import type { ILibraryResource } from '~/schema/libraryResource';
 import type { ILibrarySession } from '~/schema/librarySession';
 import type { ILibrarySource } from '~/schema/librarySource';
 import type { ILibraryFolder } from '~/schema/libraryFolder';
+import type { ILibraryBrief } from '~/schema/libraryBrief';
 import type { ILibraryShare } from '~/schema/libraryShare';
 import type { ILibraryInbox } from '~/schema/libraryInbox';
 import type { ILibraryView } from '~/schema/libraryView';
@@ -79,6 +79,14 @@ export interface LibraryMethods {
    */
   saveLibraryBook: (userId: string, input: LibraryBookInput) => Promise<LibraryDocumentSaveResult>;
   getLibraryDocument: (userId: string, id: string) => Promise<LibraryDocumentRecord | null>;
+  /**
+   * A document by its dedupe key. `null` when the person has no document with that key. Used to
+   * tell a new note that would collide with an existing one from one that is genuinely new.
+   */
+  getLibraryDocumentByUrlKey: (
+    userId: string,
+    urlKey: string,
+  ) => Promise<LibraryDocumentSummary | null>;
   /**
    * Keeps one small picture for an article, to show beside it in a list. `false` when the document is
    * not the user's own. An EPUB's cover is stored with the book and is not set here.
@@ -1093,6 +1101,24 @@ export function createLibraryMethods(mongoose: typeof import('mongoose')): Libra
       userId: toObjectId(userId),
     }).lean()) as unknown as ILibraryDocument | null;
     return doc ? toDocumentRecord(doc) : null;
+  }
+
+  async function getLibraryDocumentByUrlKey(
+    userId: string,
+    urlKey: string,
+  ): Promise<LibraryDocumentSummary | null> {
+    if (typeof urlKey !== 'string' || urlKey.length === 0) {
+      return null;
+    }
+    const LibraryDocument = mongoose.models.LibraryDocument;
+    const doc = (await LibraryDocument.findOne(
+      {
+        userId: toObjectId(userId),
+        urlKey,
+      },
+      SUMMARY_PROJECTION,
+    ).lean()) as unknown as ILibraryDocument | null;
+    return doc ? toSummary(doc) : null;
   }
 
   async function listLibraryDocuments(
@@ -2296,6 +2322,7 @@ async function searchLibraryDocuments(
     saveLibraryDocument,
     saveLibraryBook,
     getLibraryDocument,
+    getLibraryDocumentByUrlKey,
     listLibraryDocumentsByIds,
     listLibraryUnits,
     getLibraryUnit,

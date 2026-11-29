@@ -136,6 +136,28 @@ describe('ApprovalsPanel', () => {
     });
   });
 
+  it('keeps an applied note out of the waiting list and labels it applied in the recent list', () => {
+    mockApprovals = {
+      data: overview(
+        [
+          proposal({
+            status: 'approved',
+            appliedAt: '2026-11-14T10:30:00Z',
+            title: 'Applied note',
+          }),
+        ],
+        0,
+      ),
+      isError: false,
+    };
+    render(<ApprovalsPanel />);
+    expect(screen.queryByTestId('bridge-proposal')).toBeNull();
+    expect(screen.queryByTestId('bridge-proposal-waiting')).toBeNull();
+    const rows = screen.getAllByTestId('bridge-proposal-recent');
+    expect(rows).toHaveLength(1);
+    expect(within(rows[0]).getByText(/com_bridge_approvals_applied/)).toBeInTheDocument();
+  });
+
   it('lists decided ones apart from the waiting ones', () => {
     mockApprovals = {
       data: overview(
@@ -165,12 +187,25 @@ describe('ApprovalsPanel', () => {
     ['APPROVAL_HASH_MISMATCH', 'com_bridge_approvals_error_hash'],
     ['APPROVAL_LIMIT', 'com_bridge_approvals_error_limit'],
     ['APPROVAL_ROLE_UNAVAILABLE', 'com_bridge_approvals_error_role'],
+    ['APPROVAL_APPLY_FAILED', 'com_bridge_approvals_error_apply'],
     ['SOMETHING_ELSE', 'com_bridge_approvals_error_decide'],
   ])('explains %s in words', (code, key) => {
     render(<ApprovalsPanel />);
     expect(screen.queryByTestId('bridge-proposal-error')).toBeNull();
     act(() => decideOptions.onError?.({ response: { data: { error: code } } }));
     expect(screen.getByTestId('bridge-proposal-error')).toHaveTextContent(key);
+  });
+
+  it('says why an apply was refused, using the apply code', () => {
+    render(<ApprovalsPanel />);
+    act(() =>
+      decideOptions.onError?.({
+        response: { data: { error: 'APPROVAL_APPLY_FAILED', cause: 'APPLY_STALE' } },
+      }),
+    );
+    expect(screen.getByTestId('bridge-proposal-error')).toHaveTextContent(
+      'com_bridge_approvals_error_apply com_bridge_apply_error_stale',
+    );
   });
 
   it('says why a hand-over was stopped, using the role’s own message', () => {
