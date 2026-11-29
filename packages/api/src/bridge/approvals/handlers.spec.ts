@@ -316,6 +316,31 @@ describe('approving', () => {
     ]);
     expect(lines[0].detail).toBe('CAP_ROLE');
   });
+
+  it('answers 409 with the apply cause when an approved vault note cannot be applied', async () => {
+    config = {
+      agentBridge: {
+        enabled: true,
+        tasksDir,
+        roles: { enabled: true, fileRolesEnabled: true },
+        approvals: { enabled: true, vaultNotes: { enabled: true } },
+      },
+    } as unknown as Partial<AppConfig>;
+    const app = build();
+    const roleId = await role();
+    // No User document exists for the test user, so the cap check has no one to read.
+    const content =
+      'Add a note.\n\n```vault-note create\n---\ntitle: T\ndate: 2026-11-28\nfolder: notes\ntags: []\ntrust: external\n---\n\nBody.\n```';
+    const proposal = await propose(app, roleId, content);
+    const res = await request(app)
+      .post(`/approvals/${proposal.id}/decide`)
+      .send({ decision: 'approve', hash: proposal.hash });
+    expect(res.status).toBe(409);
+    expect(res.body.error).toBe('APPROVAL_APPLY_FAILED');
+    expect(res.body.cause).toBe('APPLY_NOT_FOUND');
+    expect(res.body.proposal.status).toBe('approved');
+    expect(await fs.readdir(path.join(tasksDir, 'inbox'))).toEqual([]);
+  });
 });
 
 describe('denying and the ledger', () => {

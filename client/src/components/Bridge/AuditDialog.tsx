@@ -10,6 +10,7 @@ const ACTION_LABEL: Record<string, TranslationKeys> = {
   proposal_approved: 'com_bridge_audit_proposal_approved',
   proposal_denied: 'com_bridge_audit_proposal_denied',
   proposal_expired: 'com_bridge_audit_proposal_expired',
+  proposal_applied: 'com_bridge_audit_proposal_applied',
   handed_over: 'com_bridge_audit_handed_over',
   handover_failed: 'com_bridge_audit_handover_failed',
 };

@@ -152,6 +152,8 @@ export interface BridgeProposalRecord {
   originTaskId?: string;
   /** The run that was started when this was approved. */
   runId?: string;
+  /** When an approved vault-note draft was applied to the Library. No run follows. */
+  appliedAt?: Date;
   expiresAt: Date;
   decidedAt?: Date;
   decidedBy?: string;
@@ -188,6 +190,7 @@ export type BridgeAuditActionValue =
   | 'proposal_approved'
   | 'proposal_denied'
   | 'proposal_expired'
+  | 'proposal_applied'
   | 'handed_over'
   | 'handover_failed';
 

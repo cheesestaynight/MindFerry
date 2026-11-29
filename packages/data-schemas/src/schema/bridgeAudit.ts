@@ -28,6 +28,7 @@ const bridgeAuditSchema: Schema<IBridgeAudit> = new Schema(
         'proposal_approved',
         'proposal_denied',
         'proposal_expired',
+        'proposal_applied',
         'handed_over',
         'handover_failed',
       ],

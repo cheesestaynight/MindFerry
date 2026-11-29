@@ -12,7 +12,7 @@ const RECENT_SHOWN = 8;
 
 /** Approved, but the hand-over did not happen: the person can try again. */
 const needsStart = (proposal: TBridgeProposal): boolean =>
-  proposal.status === 'approved' && !proposal.runId;
+  proposal.status === 'approved' && !proposal.runId && !proposal.appliedAt;
 
 function ProposalCard({
   proposal,
@@ -27,8 +27,11 @@ function ProposalCard({
     onMutate: () => setProblem(undefined),
     onError: (error) => {
       const key = approvalErrorKey(error, 'com_bridge_approvals_error_decide');
+      const code = bridgeErrorCode(error);
       const cause =
-        bridgeErrorCode(error) === 'APPROVAL_HANDOVER_FAILED' ? bridgeErrorCause(error) : undefined;
+        code === 'APPROVAL_HANDOVER_FAILED' || code === 'APPROVAL_APPLY_FAILED'
+          ? bridgeErrorCause(error)
+          : undefined;
       const causeKey = cause ? bridgeCauseKey(cause) : undefined;
       setProblem(causeKey ? `${localize(key)} ${localize(causeKey)}` : localize(key));
     },
@@ -206,8 +209,12 @@ export default function ApprovalsPanel({
               >
                 <span className="text-text-primary">{proposal.title}</span>
                 <span className="text-text-secondary text-xs">
-                  {localize(DECIDED_LABEL[proposal.status] ?? 'com_bridge_approvals_denied')} ·{' '}
-                  {proposal.roleSlug} · {whenLabel(proposal.decidedAt ?? proposal.createdAt)}
+                  {localize(
+                    proposal.appliedAt
+                      ? 'com_bridge_approvals_applied'
+                      : (DECIDED_LABEL[proposal.status] ?? 'com_bridge_approvals_denied'),
+                  )}{' '}
+                  · {proposal.roleSlug} · {whenLabel(proposal.decidedAt ?? proposal.createdAt)}
                 </span>
               </li>
             ))}

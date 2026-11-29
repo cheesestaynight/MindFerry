@@ -143,6 +143,17 @@ const briefs = new Map<string, LibraryBriefRecord>();
       const doc = documents.get(id);
       return doc && doc.userId === userId ? { ...doc } : null;
     },
+    async getLibraryDocumentByUrlKey(userId, urlKey) {
+      if (typeof urlKey !== 'string' || urlKey.length === 0) {
+        return null;
+      }
+      const doc = [...documents.values()].find((d) => d.userId === userId && d.urlKey === urlKey);
+      if (!doc) {
+        return null;
+      }
+      const { text: _text, contentHtml: _html, ...summary } = doc;
+      return { ...summary };
+    },
     async listLibraryDocuments(userId, query) {
       return [...documents.values()]
         .filter(

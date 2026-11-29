@@ -18,6 +18,9 @@ export interface BridgeApprovalSettings {
   enabled: boolean;
   expiryHours: number;
   maxPending: number;
+  /** Vault notes (Obsidian model, step 3): an approved proposal carrying a vault-note draft is
+   *  applied to the Library by the server instead of handed to a role. Off until set. */
+  vaultNotes: { enabled: boolean };
 }
 
 export interface BridgeSettings {
@@ -49,6 +52,7 @@ const APPROVAL_DEFAULTS: BridgeApprovalSettings = {
   enabled: false,
   expiryHours: 72,
   maxPending: 20,
+  vaultNotes: { enabled: false },
 };
 
 const DEFAULTS: BridgeSettings = {
@@ -83,6 +87,9 @@ export function getBridgeSettings(config: AppConfig | undefined): BridgeSettings
       enabled: set?.approvals?.enabled === true,
       expiryHours: set?.approvals?.expiryHours ?? APPROVAL_DEFAULTS.expiryHours,
       maxPending: set?.approvals?.maxPending ?? APPROVAL_DEFAULTS.maxPending,
+      vaultNotes: {
+        enabled: set?.approvals?.vaultNotes?.enabled === true,
+      },
     },
     enabled: set?.enabled === true,
     tasksDir: set?.tasksDir ?? DEFAULTS.tasksDir,

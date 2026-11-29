@@ -867,6 +867,15 @@ export const agentBridgeSchema = z
         expiryHours: z.number().int().min(1).max(720).default(72),
         /** Proposals one person may have waiting at once. */
         maxPending: z.number().int().min(1).max(200).default(20),
+        /** Vault notes (Obsidian model, step 3): an approved proposal carrying a vault-note draft
+         *  is applied to the Library by the server instead of handed to a role. Off until set:
+         *  with it off, a vault-note proposal is handed over like any other task, and no Library
+         *  write happens. Even when on, the agent only proposes; nothing writes without approval. */
+        vaultNotes: z
+          .object({
+            enabled: z.boolean().default(false),
+          })
+          .default({}),
       })
       .default({}),
   })

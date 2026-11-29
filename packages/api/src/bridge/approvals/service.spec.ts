@@ -5,8 +5,9 @@ import type { TBridgeAssignResponse, TBridgeRun } from 'librechat-data-provider'
 import type { RolesActor, RolesResult } from '../roles/service';
 import type { BridgeSettings } from '../config';
 import type { ApprovalsDeps } from './service';
-import { createApprovalsService, proposalHash } from './service';
+import { createApprovalsService } from './service';
 import { getBridgeSettings } from '../config';
+import { proposalHash } from './hash';
 
 let mongo: MongoMemoryServer;
 let methods: ReturnType<typeof createMethods>;
@@ -68,6 +69,7 @@ function setup(
     settings?: Partial<BridgeSettings['approvals']>;
     fileRoles?: boolean;
     handOver?: ApprovalsDeps['handOver'];
+    applyVaultNote?: ApprovalsDeps['applyVaultNote'];
     results?: Record<string, { status: string; text: string }>;
     now?: Date;
   } = {},
@@ -89,6 +91,7 @@ function setup(
         calls.push({ roleId, ...request });
         return okRun(roleId);
       }),
+    ...(over.applyVaultNote ? { applyVaultNote: over.applyVaultNote } : {}),
     readResult: async (taskId) => over.results?.[taskId] ?? null,
     now: () => clock,
   });
@@ -615,5 +618,200 @@ describe('importing follow-ups from a result', () => {
     expect(calls).toEqual([
       { roleId, requestId: `approval:${proposal?.id}`, task: 'Draft the store listing.' },
     ]);
+  });
+
+  it('carries a vault-note draft under its item, verbatim, with the task as the title', async () => {
+    const { service } = setup({
+      results: {
+        [TASK]: result([
+          '- role: seo-petvee | task: Add a note about the Founding refill.',
+          '```vault-note create',
+          '---',
+          'title: Founding refill',
+          'date: 2026-11-28',
+          'folder: notes',
+          'tags: [product]',
+          'trust: external',
+          '---',
+          '',
+          'The refill is lazy.',
+          '```',
+        ]),
+      },
+    });
+    await makeRole();
+    const done = await service.importFromResult(actor, TASK);
+    expect(done.ok && done.value.added).toBe(1);
+    expect(done.ok && done.value.skipped).toEqual([]);
+    if (done.ok) {
+      expect(done.value.proposals[0].title).toBe('Add a note about the Founding refill.');
+      expect(done.value.proposals[0].content).toBe(
+        'Add a note about the Founding refill.\n\n```vault-note create\n---\ntitle: Founding refill\ndate: 2026-11-28\nfolder: notes\ntags: [product]\ntrust: external\n---\n\nThe refill is lazy.\n```',
+      );
+    }
+  });
+
+  it('skips an item whose vault-note draft is invalid', async () => {
+    const { service } = setup({
+      results: {
+        [TASK]: result([
+          '- role: seo-petvee | task: Add a note.',
+          '```vault-note create',
+          'no frontmatter here',
+          '```',
+          '- role: seo-petvee | task: Fine.',
+        ]),
+      },
+    });
+    await makeRole();
+    const done = await service.importFromResult(actor, TASK);
+    expect(done.ok && done.value.added).toBe(1);
+    expect(done.ok && done.value.skipped).toEqual([
+      { index: 0, role: 'seo-petvee', reason: 'invalid_draft' },
+    ]);
+    expect(done.ok && done.value.proposals[0].content).toBe('Fine.');
+  });
+});
+
+describe('approving a vault-note proposal', () => {
+  const TASK = '2026-11-14-0921-vault-note';
+  const DRAFT = [
+    '```vault-note create',
+    '---',
+    'title: Founding refill',
+    'date: 2026-11-28',
+    'folder: notes',
+    'tags: [product]',
+    'trust: external',
+    '---',
+    '',
+    'The refill is lazy.',
+    '```',
+  ].join('\n');
+  const text = (lines: string[]) =>
+    `status: DONE\n\n1. Summary\nok\n\n## Proposed follow-ups\n${lines.join('\n')}\n`;
+
+  async function importVaultProposal(service: ReturnType<typeof setup>['service']) {
+    await makeRole();
+    const done = await service.importFromResult(actor, TASK);
+    if (!done.ok || done.value.proposals.length === 0) {
+      throw new Error('vault proposal not imported');
+    }
+    return done.value.proposals[0];
+  }
+
+  it('applies the draft instead of handing over, when the flag is on', async () => {
+    const applied: Array<{ userId: string; proposalId: string; hash: string }> = [];
+    const { service, calls } = setup({
+      settings: { vaultNotes: { enabled: true } },
+      applyVaultNote: async (userId, proposalId, hash) => {
+        applied.push({ userId, proposalId, hash });
+        return { ok: true, documentId: 'doc1', alreadyApplied: false };
+      },
+      results: {
+        [TASK]: {
+          status: 'DONE',
+          text: text(['- role: seo-petvee | task: Add a note about the Founding refill.', DRAFT]),
+        },
+      },
+    });
+    const proposal = await importVaultProposal(service);
+    const decided = await service.decide(actor, proposal.id, {
+      decision: 'approve',
+      hash: proposal.hash,
+    });
+    expect(applied).toEqual([{ userId: user, proposalId: proposal.id, hash: proposal.hash }]);
+    expect(calls).toEqual([]);
+    expect(decided.ok && decided.value.proposal.appliedAt).toBeDefined();
+    expect(decided.ok && decided.value.proposal.runId).toBeUndefined();
+  });
+
+  it('keeps the proposal approved when the apply fails, and a retry finishes it', async () => {
+    let attempts = 0;
+    const { service, calls } = setup({
+      settings: { vaultNotes: { enabled: true } },
+      applyVaultNote: async () => {
+        attempts += 1;
+        return attempts === 1
+          ? { ok: false, error: { code: 'APPLY_STALE' as const } }
+          : { ok: true, documentId: 'doc1', alreadyApplied: false };
+      },
+      results: {
+        [TASK]: {
+          status: 'DONE',
+          text: text(['- role: seo-petvee | task: Add a note about the Founding refill.', DRAFT]),
+        },
+      },
+    });
+    const proposal = await importVaultProposal(service);
+    const first = await service.decide(actor, proposal.id, {
+      decision: 'approve',
+      hash: proposal.hash,
+    });
+    expect(first).toEqual({
+      ok: false,
+      error: {
+        code: 'APPROVAL_APPLY_FAILED',
+        cause: 'APPLY_STALE',
+        proposal: expect.objectContaining({ id: proposal.id, status: 'approved' }),
+      },
+    });
+    expect(calls).toEqual([]);
+    const retry = await service.decide(actor, proposal.id, {
+      decision: 'approve',
+      hash: proposal.hash,
+    });
+    expect(retry.ok && retry.value.proposal.appliedAt).toBeDefined();
+    expect(attempts).toBe(2);
+  });
+
+  it('hands over a vault proposal when the flag is off', async () => {
+    const applyVaultNote = jest.fn(async () => ({
+      ok: true as const,
+      documentId: 'doc1',
+      alreadyApplied: false,
+    }));
+    const { service, calls } = setup({
+      applyVaultNote,
+      results: {
+        [TASK]: {
+          status: 'DONE',
+          text: text(['- role: seo-petvee | task: Add a note about the Founding refill.', DRAFT]),
+        },
+      },
+    });
+    const proposal = await importVaultProposal(service);
+    await service.decide(actor, proposal.id, { decision: 'approve', hash: proposal.hash });
+    expect(applyVaultNote).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(1);
+    expect(calls[0].task).toContain('```vault-note create');
+  });
+
+  it('hands over a plain proposal when the flag is on', async () => {
+    const applyVaultNote = jest.fn(async () => ({
+      ok: true as const,
+      documentId: 'doc1',
+      alreadyApplied: false,
+    }));
+    const { service, calls } = setup({
+      settings: { vaultNotes: { enabled: true } },
+      applyVaultNote,
+      results: {
+        [TASK]: {
+          status: 'DONE',
+          text: text(['- role: seo-petvee | task: Draft the store listing.']),
+        },
+      },
+    });
+    await makeRole();
+    const done = await service.importFromResult(actor, TASK);
+    const proposal = done.ok ? done.value.proposals[0] : undefined;
+    await service.decide(actor, proposal?.id ?? '', {
+      decision: 'approve',
+      hash: proposal?.hash,
+    });
+    expect(applyVaultNote).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(1);
+    expect(calls[0].task).toBe('Draft the store listing.');
   });
 });

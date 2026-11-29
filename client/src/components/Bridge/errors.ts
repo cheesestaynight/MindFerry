@@ -41,6 +41,14 @@ const MESSAGES: Record<string, TranslationKeys> = {
   BRIDGE_UNAVAILABLE: 'com_bridge_error_unavailable',
   BRIDGE_CONFLICT: 'com_bridge_error_conflict',
   BRIDGE_NOT_FOUND: 'com_bridge_error_not_found',
+  APPLY_NOT_APPROVED: 'com_bridge_apply_error_not_approved',
+  APPLY_HASH_MISMATCH: 'com_bridge_apply_error_hash',
+  APPLY_INVALID_DRAFT: 'com_bridge_apply_error_invalid_draft',
+  APPLY_NOT_FOUND: 'com_bridge_apply_error_not_found',
+  APPLY_SOURCE_READONLY: 'com_bridge_apply_error_source_readonly',
+  APPLY_STALE: 'com_bridge_apply_error_stale',
+  APPLY_CONFLICT: 'com_bridge_apply_error_conflict',
+  APPLY_CAP_REACHED: 'com_bridge_apply_error_cap',
 };
 
 /** The message for a role error that stopped a hand-over, if it has one. */
@@ -64,6 +72,7 @@ const APPROVAL_MESSAGES: Record<string, TranslationKeys> = {
   APPROVAL_LIMIT: 'com_bridge_approvals_error_limit',
   APPROVAL_ROLE_UNAVAILABLE: 'com_bridge_approvals_error_role',
   APPROVAL_HANDOVER_FAILED: 'com_bridge_approvals_error_handover',
+  APPROVAL_APPLY_FAILED: 'com_bridge_approvals_error_apply',
 };
 
 /** The role error that stopped an approved hand-over, such as a cap that was reached. */

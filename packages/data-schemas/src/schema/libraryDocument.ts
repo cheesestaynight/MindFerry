@@ -63,7 +63,7 @@ export interface ILibraryDocument extends Document {
   /** The original PDF file is stored (`LibrarySource`), so a page can be shown as the page itself. */
   hasSource?: boolean;
   source?: {
-    provider?: 'raindrop' | 'skyloom' | 'notion';
+    provider?: 'raindrop' | 'skyloom' | 'notion' | 'vault';
     externalId?: string;
     collectionId?: number;
     collection?: string;
@@ -131,7 +131,7 @@ const libraryDocumentSchema: Schema<ILibraryDocument> = new Schema(
     truncated: { type: Boolean },
     hasSource: { type: Boolean },
     source: {
-      provider: { type: String, enum: ['raindrop', 'skyloom', 'notion'] },
+      provider: { type: String, enum: ['raindrop', 'skyloom', 'notion', 'vault'] },
       externalId: { type: String },
       collectionId: { type: Number },
       collection: { type: String },
