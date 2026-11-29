@@ -1,5 +1,6 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
+import type { TLibraryKind } from 'librechat-data-provider';
 
 let mockImage: { data?: Blob } = {};
 const mockQuery = jest.fn();
@@ -26,6 +27,23 @@ describe('Thumbnail', () => {
     expect(screen.getByTestId('library-thumbnail')).toBeInTheDocument();
     expect(screen.queryByTestId('library-thumbnail-image')).toBeNull();
     expect(mockQuery).toHaveBeenCalledWith('d1', undefined);
+  });
+
+  it('shows the video icon for a video document with no picture', () => {
+    const { container } = render(<Thumbnail document={{ id: 'd2', kind: 'video' }} />);
+    expect(screen.getByTestId('library-thumbnail')).toBeInTheDocument();
+    expect(screen.queryByTestId('library-thumbnail-image')).toBeNull();
+    expect(mockQuery).toHaveBeenCalledWith('d2', undefined);
+    expect(container.querySelector('svg.lucide-video')).not.toBeNull();
+  });
+
+  it('falls back to the article icon for an unknown kind instead of crashing', () => {
+    const { container } = render(
+      <Thumbnail document={{ id: 'd3', kind: 'future-kind' as TLibraryKind }} />,
+    );
+    expect(screen.getByTestId('library-thumbnail')).toBeInTheDocument();
+    expect(screen.queryByTestId('library-thumbnail-image')).toBeNull();
+    expect(container.querySelector('svg.lucide-file-text')).not.toBeNull();
   });
 
   it('shows the picture once it has been fetched, and lets go of it afterwards', () => {
