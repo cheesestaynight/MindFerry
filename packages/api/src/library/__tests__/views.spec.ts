@@ -77,7 +77,7 @@ describe('pinned views over HTTP', () => {
 
   it('refuses a filter it does not know', async () => {
     const { handlers } = setup();
-    for (const filter of [{ kind: 'video' }, { sort: 'random' }, { location: 'trash' }, { x: 1 }]) {
+    for (const filter of [{ kind: 'audio' }, { sort: 'random' }, { location: 'trash' }, { x: 1 }]) {
       const out = reply();
       await handlers.createView(req({ body: { name: 'Bad', filter } }), out.response);
       expect(out.out.status).toBe(400);
@@ -85,6 +85,19 @@ describe('pinned views over HTTP', () => {
     const noName = reply();
     await handlers.createView(req({ body: { name: '   ', filter: {} } }), noName.response);
     expect(noName.out.status).toBe(400);
+  });
+
+  it('accepts a view filtered by video or manual kind', async () => {
+    const { handlers } = setup();
+    for (const kind of ['video', 'manual'] as const) {
+      const out = reply();
+      await handlers.createView(
+        req({ body: { name: `${kind} view`, filter: { kind } } }),
+        out.response,
+      );
+      expect(out.out.status).toBe(201);
+      expect((out.out.body as ViewBody).view.filter).toEqual({ kind });
+    }
   });
 
   it('stops at the limit with a 409', async () => {

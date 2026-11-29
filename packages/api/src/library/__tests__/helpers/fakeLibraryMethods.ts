@@ -160,6 +160,7 @@ const briefs = new Map<string, LibraryBriefRecord>();
           (d) =>
             d.userId === userId &&
             (!query.location || d.location === query.location) &&
+            (!query.kind || d.kind === query.kind) &&
             (!query.tag || d.tags.includes(query.tag)) &&
             (!query.status ||
               (query.status === 'none' ? !d.readingStatus : d.readingStatus === query.status)) &&
