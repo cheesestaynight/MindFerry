@@ -22,6 +22,7 @@ import { MobileHeader, MobileBottomBar, MobileShortcutTargets } from './mobile';
 import AgentMarketplaceButton from '~/components/Nav/AgentMarketplaceButton';
 import { MyFilesModal } from '~/components/Chat/Input/Files/MyFilesModal';
 import useUnifiedSidebarLinks from '~/hooks/Nav/useUnifiedSidebarLinks';
+import AdminUsersButton from '~/components/Nav/AdminUsersButton';
 import useSidebarToggle from '~/hooks/Nav/useSidebarToggle';
 import LibraryButton from '~/components/Nav/LibraryButton';
 import UpgradeButton from '~/components/Nav/UpgradeButton';
@@ -79,7 +80,8 @@ function UnifiedSidebar({
   const links = useUnifiedSidebarLinks();
   const isInsightsRoute = location.pathname.startsWith('/insights');
   const isLibraryRoute = location.pathname.startsWith('/library');
-const isBridgeRoute = location.pathname.startsWith('/bridge');
+  const isBridgeRoute = location.pathname.startsWith('/bridge');
+  const isAdminUsersRoute = location.pathname.startsWith('/admin/users');
   /**
    * The library and the bridge are full workspaces of their own, so the chat panel
    * starts folded to its icon strip whenever the person comes into either of them, and the room
@@ -87,18 +89,23 @@ const isBridgeRoute = location.pathname.startsWith('/bridge');
    * until they leave and return. The saved preference is untouched, so the chats come back as
    * they were once outside the library or the bridge.
    */
-  const [libraryFolded, setLibraryFolded] = useState(isLibraryRoute || isBridgeRoute);
+  const [libraryFolded, setLibraryFolded] = useState(
+    isLibraryRoute || isBridgeRoute || isAdminUsersRoute,
+  );
   const lastExpanded = useRef(expanded);
   useEffect(() => {
-    setLibraryFolded(isLibraryRoute || isBridgeRoute);
-  }, [isLibraryRoute, isBridgeRoute]);
+    setLibraryFolded(isLibraryRoute || isBridgeRoute || isAdminUsersRoute);
+  }, [isLibraryRoute, isBridgeRoute, isAdminUsersRoute]);
   useEffect(() => {
     if (lastExpanded.current !== expanded) {
       lastExpanded.current = expanded;
       setLibraryFolded(false);
     }
   }, [expanded]);
-  const panelExpanded = expanded && !isInsightsRoute && !((isLibraryRoute || isBridgeRoute) && libraryFolded);
+  const panelExpanded =
+    expanded &&
+    !isInsightsRoute &&
+    !((isLibraryRoute || isBridgeRoute || isAdminUsersRoute) && libraryFolded);
 
   /** The aside's max width is a viewport percentage, so the announced range has to track
    *  the viewport rather than a render-time snapshot of it. */
@@ -284,8 +291,9 @@ const isBridgeRoute = location.pathname.startsWith('/bridge');
           <div className="shrink-0 px-3 pt-2 empty:hidden">
             <AgentMarketplaceButton layout="row" onNavigate={handleCollapse} />
             <LibraryButton layout="row" onNavigate={handleCollapse} />
-          <UpgradeButton layout="row" onNavigate={handleCollapse} />
+            <UpgradeButton layout="row" onNavigate={handleCollapse} />
             <BridgeButton layout="row" onNavigate={handleCollapse} />
+            <AdminUsersButton layout="row" onNavigate={handleCollapse} />
           </div>
           <nav
             id="chat-history-nav"
