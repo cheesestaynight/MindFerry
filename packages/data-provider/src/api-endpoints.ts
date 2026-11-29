@@ -710,6 +710,14 @@ export const conversationTraceRecord = (
     { message: messageId, ...(sourceId ? { source: sourceId } : {}) },
   ).toString()}`;
 
+/** Admin user management (MindFerry): list users with plan, balance and expiry. */
+export const adminUsers = (params?: string) =>
+  `${BASE_URL}/api/admin/users${params ? `?${params}` : ''}`;
+
+/** Admin user management: manually set one user's plan/status (no Stripe call). */
+export const adminUserSubscription = (id: string) =>
+  `${BASE_URL}/api/admin/users/${encodeURIComponent(id)}/subscription`;
+
 export const adminSkillsSync = () => `${BASE_URL}/api/admin/skills/sync`;
 export const adminSkillsSyncStatus = () => `${adminSkillsSync()}/status`;
 export const adminSkillsSyncRun = () => `${adminSkillsSync()}/run`;

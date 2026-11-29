@@ -210,6 +210,41 @@ export type AdminUserListItem = {
   provider: string;
   createdAt?: string;
   updatedAt?: string;
+  /** MindFerry billing v1: plan/status live on the User doc (see IUser). */
+  subscriptionPlan?: 'free' | 'pro' | 'founding';
+  subscriptionStatus?: 'free' | 'trialing' | 'active' | 'past_due' | 'canceled' | 'incomplete';
+  /** ISO 8601 string; absent when the plan has no current period. */
+  currentPeriodEnd?: string;
+  /** ISO 8601 string; set while a Founding grant is locked in. */
+  foundingLockedUntil?: string;
+  /** Token credits from the user's Balance doc; null when the user has none. */
+  tokenCredits?: number | null;
+};
+
+/** One Balance doc whose user no longer exists (orphaned by a user delete). */
+export type AdminOrphanBalance = {
+  /** The deleted user's id, kept so the operator can match it against other records. */
+  userId: string;
+  tokenCredits: number;
+  /** ISO 8601 string; absent when the balance never refilled. */
+  lastRefill?: string;
+};
+
+/** The admin user list response: the page plus orphan balances for cleanup review. */
+export type AdminUserListResponse = {
+  users: AdminUserListItem[];
+  total: number;
+  limit: number;
+  offset: number;
+  /** Balance docs with no matching User doc. Display-only: nothing here deletes data. */
+  orphanBalances: AdminOrphanBalance[];
+};
+
+/** Plain balance summary a data layer returns for the admin list join. */
+export type AdminBalanceSummary = {
+  userId: string;
+  tokenCredits: number;
+  lastRefill?: Date;
 };
 
 /** Minimal user info returned by user search endpoints. */

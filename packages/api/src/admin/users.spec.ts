@@ -53,6 +53,8 @@ function createDeps(overrides: Partial<AdminUsersDeps> = {}): AdminUsersDeps {
   return {
     findUsers: jest.fn().mockResolvedValue([]),
     countUsers: jest.fn().mockResolvedValue(0),
+    findBalancesByUserIds: jest.fn().mockResolvedValue([]),
+    findOrphanBalances: jest.fn().mockResolvedValue([]),
     beginAgentTriggerUserDeletion: jest.fn().mockResolvedValue('acquired'),
     cancelAgentTriggerUserDeletion: jest.fn().mockResolvedValue(true),
     drainAgentTriggerDeliveriesForUser: jest.fn().mockResolvedValue(undefined),
@@ -143,6 +145,79 @@ describe('createAdminUsersHandlers', () => {
     it('returns 500 when countUsers throws', async () => {
       const deps = createDeps({
         countUsers: jest.fn().mockRejectedValue(new Error('count failed')),
+      });
+      const handlers = createAdminUsersHandlers(deps);
+      const { req, res, status, json } = createReqRes();
+
+      await handlers.listUsers(req, res);
+
+      expect(status).toHaveBeenCalledWith(500);
+      expect(json).toHaveBeenCalledWith({ error: 'Failed to list users' });
+    });
+
+    it('joins billing fields and token credits onto each user', async () => {
+      const userId = new Types.ObjectId(validUserId);
+      const user = mockUser({
+        _id: userId,
+        subscriptionPlan: 'founding',
+        subscriptionStatus: 'active',
+        currentPeriodEnd: new Date('2026-12-25T21:38:58.418Z'),
+        foundingLockedUntil: new Date('2027-11-19T20:40:08.552Z'),
+      });
+      const findBalancesByUserIds = jest.fn().mockResolvedValue([
+        {
+          userId: userId.toString(),
+          tokenCredits: 5065840.6,
+          lastRefill: new Date('2026-11-25'),
+        },
+      ]);
+      const deps = createDeps({
+        findUsers: jest.fn().mockResolvedValue([user]),
+        countUsers: jest.fn().mockResolvedValue(1),
+        findBalancesByUserIds,
+      });
+      const handlers = createAdminUsersHandlers(deps);
+      const { req, res, json } = createReqRes();
+
+      await handlers.listUsers(req, res);
+
+      expect(findBalancesByUserIds).toHaveBeenCalledWith([userId.toString()]);
+      const row = json.mock.calls[0][0].users[0];
+      expect(row.subscriptionPlan).toBe('founding');
+      expect(row.subscriptionStatus).toBe('active');
+      expect(row.currentPeriodEnd).toBe('2026-12-25T21:38:58.418Z');
+      expect(row.foundingLockedUntil).toBe('2027-11-19T20:40:08.552Z');
+      expect(row.tokenCredits).toBe(5065840.6);
+    });
+
+    it('reports null credits for a user with no balance and lists orphan balances', async () => {
+      const orphanId = new Types.ObjectId().toString();
+      const deps = createDeps({
+        findUsers: jest.fn().mockResolvedValue([mockUser()]),
+        countUsers: jest.fn().mockResolvedValue(1),
+        findOrphanBalances: jest
+          .fn()
+          .mockResolvedValue([
+            { userId: orphanId, tokenCredits: 500000, lastRefill: new Date('2026-11-20') },
+          ]),
+      });
+      const handlers = createAdminUsersHandlers(deps);
+      const { req, res, json } = createReqRes();
+
+      await handlers.listUsers(req, res);
+
+      const response = json.mock.calls[0][0];
+      expect(response.users[0].tokenCredits).toBeNull();
+      expect(response.orphanBalances).toEqual([
+        { userId: orphanId, tokenCredits: 500000, lastRefill: '2026-11-20T00:00:00.000Z' },
+      ]);
+    });
+
+    it('returns 500 when the balance lookup throws', async () => {
+      const deps = createDeps({
+        findUsers: jest.fn().mockResolvedValue([mockUser()]),
+        countUsers: jest.fn().mockResolvedValue(1),
+        findBalancesByUserIds: jest.fn().mockRejectedValue(new Error('balance down')),
       });
       const handlers = createAdminUsersHandlers(deps);
       const { req, res, status, json } = createReqRes();

@@ -4,7 +4,10 @@ import { logger, isValidObjectIdString } from '@librechat/data-schemas';
 import type {
   IUser,
   IConfig,
+  AdminBalanceSummary,
+  AdminOrphanBalance,
   AdminUserListItem,
+  AdminUserListResponse,
   AdminUserSearchResult,
   UserDeleteResult,
 } from '@librechat/data-schemas';
@@ -15,7 +18,8 @@ import { parsePagination } from './pagination';
 
 const MAX_SEARCH_LENGTH = 200;
 
-const USER_LIST_FIELDS = '_id name username email avatar role provider createdAt updatedAt';
+const USER_LIST_FIELDS =
+  '_id name username email avatar role provider subscriptionPlan subscriptionStatus currentPeriodEnd foundingLockedUntil createdAt updatedAt';
 
 export interface AdminUsersDeps {
   findUsers: (
@@ -24,6 +28,17 @@ export interface AdminUsersDeps {
     options?: { limit?: number; offset?: number; sort?: Record<string, 1 | -1> },
   ) => Promise<IUser[]>;
   countUsers: (filter?: FilterQuery<IUser>) => Promise<number>;
+  /**
+   * Token balances for the given user ids (plain summaries, no Mongoose
+   * documents). Balances live on a separate Balance collection, so the list
+   * joins them here instead of denormalizing credits onto the User doc.
+   */
+  findBalancesByUserIds: (userIds: string[]) => Promise<AdminBalanceSummary[]>;
+  /**
+   * Balance docs whose user no longer exists. Display-only: the admin page
+   * lists them so the operator can decide on cleanup; nothing deletes them.
+   */
+  findOrphanBalances: () => Promise<AdminBalanceSummary[]>;
   beginAgentTriggerUserDeletion: (
     userId: string,
     startedAt: Date,
@@ -72,6 +87,8 @@ export function createAdminUsersHandlers(deps: AdminUsersDeps): {
   const {
     findUsers,
     countUsers,
+    findBalancesByUserIds,
+    findOrphanBalances,
     beginAgentTriggerUserDeletion,
     cancelAgentTriggerUserDeletion,
     drainAgentTriggerDeliveriesForUser,
@@ -95,6 +112,18 @@ export function createAdminUsersHandlers(deps: AdminUsersDeps): {
         countUsers(),
       ]);
 
+      const userIds = users.map((u) => u._id?.toString() ?? '').filter((id) => id !== '');
+      const [balances, orphans] = await Promise.all([
+        findBalancesByUserIds(userIds),
+        findOrphanBalances(),
+      ]);
+      const creditsByUser = new Map(balances.map((b) => [b.userId, b.tokenCredits]));
+      const orphanBalances: AdminOrphanBalance[] = orphans.map((b) => ({
+        userId: b.userId,
+        tokenCredits: b.tokenCredits,
+        lastRefill: b.lastRefill?.toISOString(),
+      }));
+
       const mapped: AdminUserListItem[] = users.map((u) => ({
         id: u._id?.toString() ?? '',
         name: u.name ?? '',
@@ -105,9 +134,21 @@ export function createAdminUsersHandlers(deps: AdminUsersDeps): {
         provider: u.provider ?? 'local',
         createdAt: u.createdAt?.toISOString(),
         updatedAt: u.updatedAt?.toISOString(),
+        subscriptionPlan: u.subscriptionPlan,
+        subscriptionStatus: u.subscriptionStatus,
+        currentPeriodEnd: u.currentPeriodEnd?.toISOString(),
+        foundingLockedUntil: u.foundingLockedUntil?.toISOString(),
+        tokenCredits: creditsByUser.get(u._id?.toString() ?? '') ?? null,
       }));
 
-      return res.status(200).json({ users: mapped, total, limit, offset });
+      const response: AdminUserListResponse = {
+        users: mapped,
+        total,
+        limit,
+        offset,
+        orphanBalances,
+      };
+      return res.status(200).json(response);
     } catch (error) {
       logger.error('[adminUsers] listUsers error:', error);
       return res.status(500).json({ error: 'Failed to list users' });

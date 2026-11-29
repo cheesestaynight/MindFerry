@@ -6,6 +6,7 @@ export * from './Files';
 export * from './Hub';
 export * from './Library';
 export * from './Bridge';
+export * from './Admin';
 export * from './Langfuse';
 export * from './Insights';
 /* Memories */

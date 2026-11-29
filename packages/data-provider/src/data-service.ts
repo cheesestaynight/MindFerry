@@ -1283,6 +1283,19 @@ export function getBridgeOverview(): Promise<t.TBridgeOverview> {
   return request.get(endpoints.bridgeOverview());
 }
 
+/** Admin user list with plan, token balance and expiry (admin only). */
+export function getAdminUsers(): Promise<t.TAdminUserListResponse> {
+  return request.get(endpoints.adminUsers());
+}
+
+/** Manually set one user's plan/status (admin only; no Stripe call). */
+export function setAdminUserSubscription(
+  id: string,
+  body: t.TAdminUserSubscriptionRequest,
+): Promise<t.TAdminUserSubscriptionResponse> {
+  return request.post(endpoints.adminUserSubscription(id), body);
+}
+
 export function getBridgeResult(id: string): Promise<t.TBridgeResult> {
   return request.get(endpoints.bridgeResult(id));
 }

@@ -73,6 +73,11 @@ const loadBridgeView = () =>
     Component: m.BridgeRoute,
   }));
 
+const loadAdminUsersView = () =>
+  importWithRecovery(() => import('~/components/Admin')).then((m) => ({
+    Component: m.AdminUsersRoute,
+  }));
+
 const loadLibraryAsk = () =>
   importWithRecovery(() => import('~/components/Library')).then((m) => ({
     Component: m.LibraryAskRoute,
@@ -235,6 +240,10 @@ export const router = createBrowserRouter(
                   lazy: loadBridgeView,
                 },
                 {
+                  path: 'admin/users',
+                  lazy: loadAdminUsersView,
+                },
+                {
                   path: 'library',
                   lazy: loadLibraryView,
                 },
@@ -250,18 +259,18 @@ export const router = createBrowserRouter(
                   path: 'library/stats',
                   lazy: loadLibraryStats,
                 },
-  {
-    path: 'library/briefs',
-    lazy: loadLibraryBrief,
-  },
+                {
+                  path: 'library/briefs',
+                  lazy: loadLibraryBrief,
+                },
                 {
                   path: 'library/:id',
                   lazy: loadLibraryReader,
                 },
-{
-  path: 'pricing',
-    lazy: loadPricingView,
-},
+                {
+                  path: 'pricing',
+                  lazy: loadPricingView,
+                },
                 {
                   path: 'projects',
                   lazy: loadProjectsView,
