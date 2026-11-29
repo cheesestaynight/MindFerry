@@ -297,7 +297,7 @@ async function listMarkdownFiles(dir) {
   let skippedOther = 0;
   async function walk(current, relative) {
     const entries = await fsp.readdir(current, { withFileTypes: true });
-    entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    entries.sort((a, b) => a.name.localeCompare(b.name));
     for (const entry of entries) {
       const fullPath = path.join(current, entry.name);
       const rel = relative ? relative + '/' + entry.name : entry.name;
