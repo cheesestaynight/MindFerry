@@ -21,7 +21,12 @@ describe('agentBridgeSchema', () => {
         maxRoles: 12,
         fileRolesEnabled: false,
       },
-      approvals: { enabled: false, expiryHours: 72, maxPending: 20 },
+      approvals: {
+        enabled: false,
+        expiryHours: 72,
+        maxPending: 20,
+        vaultNotes: { enabled: false },
+      },
     });
   });
 
@@ -31,6 +36,7 @@ describe('agentBridgeSchema', () => {
         enabled: false,
         expiryHours: 72,
         maxPending: 20,
+        vaultNotes: { enabled: false },
       });
     });
 
@@ -39,7 +45,12 @@ describe('agentBridgeSchema', () => {
         enabled: true,
         approvals: { enabled: true, expiryHours: 24, maxPending: 5 },
       })?.approvals;
-      expect(approvals).toEqual({ enabled: true, expiryHours: 24, maxPending: 5 });
+      expect(approvals).toEqual({
+        enabled: true,
+        expiryHours: 24,
+        maxPending: 5,
+        vaultNotes: { enabled: false },
+      });
     });
 
     it.each([

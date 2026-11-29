@@ -43,6 +43,7 @@ describe('approval settings', () => {
       enabled: false,
       expiryHours: 72,
       maxPending: 20,
+      vaultNotes: { enabled: false },
     });
   });
 
@@ -50,7 +51,12 @@ describe('approval settings', () => {
     const approvals = getBridgeSettings(
       app({ enabled: true, approvals: { enabled: true, maxPending: 5 } }),
     ).approvals;
-    expect(approvals).toEqual({ enabled: true, expiryHours: 72, maxPending: 5 });
+    expect(approvals).toEqual({
+      enabled: true,
+      expiryHours: 72,
+      maxPending: 5,
+      vaultNotes: { enabled: false },
+    });
   });
 
   it('need the bridge, roles and their own switch', () => {

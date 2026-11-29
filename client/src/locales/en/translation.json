@@ -967,6 +967,7 @@
   "com_nav_setting_about": "About",
   "com_nav_setting_account": "Account",
   "com_nav_setting_chat": "Chat",
+  "com_nav_setting_connectors": "Connectors",
   "com_nav_setting_delay": "Delay (s)",
   "com_nav_setting_general": "General",
   "com_nav_setting_mcp": "MCP Settings",
@@ -2698,6 +2699,7 @@
   "com_ui_settings_section_appearance": "Appearance",
   "com_ui_settings_section_billing": "Billing",
   "com_ui_settings_section_commands": "Commands",
+  "com_ui_settings_section_connectors": "Connectors",
   "com_ui_settings_section_conversations": "Conversations",
   "com_ui_settings_section_danger_zone": "Danger zone",
   "com_ui_settings_section_data": "Your data",
@@ -4177,5 +4179,6 @@
   "com_ui_skyloom_disconnected": "Skyloom disconnected.",
   "com_ui_skyloom_disconnect_failed": "Could not disconnect Skyloom.",
   "com_ui_skyloom_connect_failed": "Could not connect Skyloom. Check the server URL and password.",
+  "com_ui_skyloom_status_failed": "Could not load the Skyloom status. Enter the server URL and password below to reconnect.",
   "com_ui_skyloom_auth_failed": "Your Skyloom credentials stopped working — the password or username changed. Reconnect Skyloom to resume syncing."
 }
