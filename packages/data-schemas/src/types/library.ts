@@ -49,7 +49,7 @@ export interface LibraryDocumentInput {
   /** Only applied when the document is new; saving a page again never moves it out of the archive. */
   location?: LibraryLocationValue;
   source?: {
-    provider?: 'raindrop' | 'skyloom';
+    provider?: 'raindrop' | 'skyloom' | 'notion';
     externalId?: string;
     collectionId?: number;
     collection?: string;
@@ -95,7 +95,7 @@ export interface LibraryDocumentSummary {
   /** The original PDF is kept, so its pages can be shown as images. */
   hasSource: boolean;
   source?: {
-    provider?: 'raindrop' | 'skyloom';
+    provider?: 'raindrop' | 'skyloom' | 'notion';
     externalId?: string;
     collectionId?: number;
     collection?: string;

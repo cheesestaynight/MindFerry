@@ -134,6 +134,32 @@ describe('saveLibraryDocument', () => {
     const b = await methods.saveLibraryDocument(userB, doc());
     expect(b.created).toBe(true);
   });
+
+  it('stores a Notion import source (Obsidian-model step 2)', async () => {
+    const saved = await methods.saveLibraryDocument(
+      userA,
+      doc({
+        urlKey: 'c'.repeat(64),
+        normalizedUrl: 'notion://notes/weekly-review',
+        title: 'Weekly review',
+        text: 'What shipped this week.',
+        contentHash: 'c'.repeat(64),
+        source: {
+          provider: 'notion',
+          externalId: 'notes/weekly-review',
+          collection: 'Notes',
+          lastUpdate: new Date('2026-11-01T00:00:00Z'),
+        },
+        tags: ['notion'],
+      }),
+    );
+    expect(saved.created).toBe(true);
+    expect(saved.document.source?.provider).toBe('notion');
+    expect(saved.document.source?.externalId).toBe('notes/weekly-review');
+    expect(saved.document.source?.collection).toBe('Notes');
+    const read = await methods.getLibraryDocument(userA, saved.document.id);
+    expect(read?.source?.provider).toBe('notion');
+  });
 });
 
 describe('listing and search', () => {
