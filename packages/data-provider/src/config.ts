@@ -5293,6 +5293,10 @@ export enum SettingsTabValues {
    */
   LANGFUSE = 'langfuse',
   /**
+   * Tab for Connectors Settings (Skyloom, Raindrop and other integrations)
+   */
+  CONNECTORS = 'connectors',
+  /**
    * Tab for Beta Features
    */
   BETA = 'beta',

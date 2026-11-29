@@ -1,5 +1,5 @@
 import { createElement } from 'react';
-import { MessageSquare, Info } from 'lucide-react';
+import { MessageSquare, Info, Plug } from 'lucide-react';
 import { SettingsTabValues } from 'librechat-data-provider';
 import { GearIcon, DataIcon, UserIcon, SpeechIcon } from '@librechat/client';
 import type { ComponentType, ReactNode } from 'react';
@@ -10,6 +10,7 @@ export type SettingsTab =
   | SettingsTabValues.CHAT
   | SettingsTabValues.SPEECH
   | SettingsTabValues.LANGFUSE
+  | SettingsTabValues.CONNECTORS
   | SettingsTabValues.DATA
   | SettingsTabValues.ACCOUNT
   | SettingsTabValues.ABOUT;
@@ -32,6 +33,7 @@ export type SectionId =
   | 'data'
   | 'apiKeys'
   | 'langfuse'
+  | 'connectors'
   | 'danger'
   | 'profile'
   | 'security'
@@ -145,6 +147,12 @@ export const TABS: TabMeta[] = [
       },
     ],
     show: (ctx) => ctx.langfuseConnectionAccess,
+  },
+  {
+    id: SettingsTabValues.CONNECTORS,
+    labelKey: 'com_nav_setting_connectors',
+    icon: createElement(Plug, { className: 'icon-sm', 'aria-hidden': true }),
+    sections: [{ id: 'connectors', labelKey: 'com_ui_settings_section_connectors' }],
   },
   {
     id: SettingsTabValues.DATA,

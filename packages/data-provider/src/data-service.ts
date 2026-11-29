@@ -386,6 +386,7 @@ export interface SkyloomStatus {
   connected: boolean;
   configured: boolean;
   skyloomUrl?: string;
+  skyloomUser?: string;
   lastSyncAt: string | null;
   lastSyncStatus: string;
   lastSyncCounts: {

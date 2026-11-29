@@ -67,7 +67,7 @@ import MemoryToggle from './MemoryToggle';
 import { TTSEndpoints } from '~/common';
 import store from '~/store';
 
-const { GENERAL, CHAT, SPEECH, DATA, ACCOUNT, ABOUT } = SettingsTabValues;
+const { GENERAL, CHAT, SPEECH, DATA, ACCOUNT, ABOUT, CONNECTORS } = SettingsTabValues;
 
 export const registry: SettingEntry[] = [
   // General · Appearance
@@ -833,17 +833,19 @@ export const registry: SettingEntry[] = [
   },
   {
     id: 'raindrop',
-    tab: ACCOUNT,
-    section: 'billing',
+    tab: CONNECTORS,
+    section: 'connectors',
     labelKey: 'com_ui_settings_label_raindrop',
+    keywords: ['raindrop', 'sync', 'bookmark', 'bookmarks', 'connect', 'connection'],
     show: () => true,
     Component: RaindropControls,
   },
   {
     id: 'skyloom',
-    tab: ACCOUNT,
-    section: 'billing',
+    tab: CONNECTORS,
+    section: 'connectors',
     labelKey: 'com_ui_settings_label_skyloom',
+    keywords: ['skyloom', 'sync', 'video', 'videos', 'connect', 'connection'],
     show: () => true,
     Component: SkyloomControls,
   },
