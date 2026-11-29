@@ -68,6 +68,15 @@ describe('i18next translation tests', () => {
     expect(i18n.t('com_endpoint_default_with_num', { 0: 'Marie' })).toBe('par défaut : Marie');
   });
 
+  it('should interpolate the Skyloom and line-count placeholders', async () => {
+    await changeLanguageSafely('en');
+    expect(i18n.t('com_ui_skyloom_connected_to', { 0: 'https://skyloom.example.com' })).toBe(
+      'Connected to Skyloom at https://skyloom.example.com',
+    );
+    expect(i18n.t('com_ui_line_count', { 0: '1' })).toBe('1 line');
+    expect(i18n.t('com_ui_lines_count', { 0: '3' })).toBe('3 lines');
+  });
+
   it('should normalize language selector values to locale files', () => {
     expect(normalizeLocale('en-US')).toBe('en');
     expect(normalizeLocale('de-DE')).toBe('de');
