@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Input, Skeleton, useToastContext } from '@librechat/client';
 import {
   useSkyloomStatusQuery,
@@ -13,11 +13,28 @@ import { useLocalize } from '~/hooks';
 export function SkyloomControls() {
   const localize = useLocalize();
   const { showToast } = useToastContext();
-  const { data: status, isLoading, refetch } = useSkyloomStatusQuery();
+  const { data: status, isLoading, isError, refetch } = useSkyloomStatusQuery();
   const [skyloomUrl, setSkyloomUrl] = useState('');
   const [skyloomUser, setSkyloomUser] = useState('admin');
   const [password, setPassword] = useState('');
   const [confirmingDisconnect, setConfirmingDisconnect] = useState(false);
+  // Fix 2: pre-fill the URL + username from the stored connection so the
+  // Connect button is not stuck disabled when a connection exists. The
+  // password field is never pre-filled: the stored password is never sent
+  // back to the client. Hydrates once per mount; the user's own edits win
+  // after that.
+  const [formHydrated, setFormHydrated] = useState(false);
+  useEffect(() => {
+    if (status && !status.connected && !formHydrated) {
+      if (status.skyloomUrl) {
+        setSkyloomUrl(status.skyloomUrl);
+      }
+      if (status.skyloomUser) {
+        setSkyloomUser(status.skyloomUser);
+      }
+      setFormHydrated(true);
+    }
+  }, [status, formHydrated]);
 
   const syncSkyloom = useSyncSkyloomMutation({
     onSuccess: () => {
@@ -81,16 +98,21 @@ export function SkyloomControls() {
     return <Skeleton className="h-16 w-full" />;
   }
 
-  if (!status) {
-    return null;
-  }
-
-  if (!status.connected) {
+  // Fix 4: a failed /status verify must not hide this section. When the
+  // status cannot be loaded (or reports no connection), render the reconnect
+  // form with whatever is stored, so the section stays visible and findable
+  // in Settings search instead of rendering nothing.
+  if (!status || !status.connected) {
     const canConnect = skyloomUrl.trim().length > 0 && password.length > 0;
     return (
       <div className="flex flex-col gap-3">
         <p className="text-text-secondary text-sm">{localize('com_ui_skyloom_description')}</p>
-        {status.authInvalid && (
+        {isError && (
+          <p className="text-status-error-strong text-xs">
+            {localize('com_ui_skyloom_status_failed')}
+          </p>
+        )}
+        {status?.authInvalid && (
           <p className="text-status-error-strong text-xs">
             {localize('com_ui_skyloom_auth_failed')}
           </p>

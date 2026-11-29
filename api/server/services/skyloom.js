@@ -39,6 +39,45 @@ const MAX_RETRIES = 3;
 const REQUEST_DELAY_MS = 200; // serial downloads, small delay between files
 const HISTORY_LIMIT = 100; // Skyloom's /api/history cap
 const SKYLOOM_DEFAULT_USER = 'admin'; // Skyloom server default (SKYLOOM_USER ?? 'admin')
+// Fix 3: GET /status used to verify the stored credentials against the Skyloom
+// server on every poll, so one wrong password burned a login (and, 8 times in
+// 15 minutes, the server's rate limit) per Settings open. A verify result is
+// cached per user for ~60s; sync-now still verifies fresh, so a real sync
+// never trusts a cached result. A module constant, not a configSchema lever:
+// the brief pins the value at ~60s and this file already tunes the sync the
+// same way (FIRST_SYNC_CAP, MAX_RETRIES, REQUEST_DELAY_MS).
+const STATUS_VERIFY_TTL_MS = 60 * 1000;
+const statusVerifyCache = new Map();
+
+/**
+ * Cached credential check for GET /status. Returns true when the stored
+ * credentials are known to be invalid. A cached result (valid or invalid) is
+ * reused while fresh; a failed check is never cached, so a transient outage
+ * does not pin the status wrong.
+ */
+async function checkSkyloomAuthCached(userId, connection) {
+  const key = String(userId);
+  const cached = statusVerifyCache.get(key);
+  if (cached && Date.now() - cached.verifiedAt < STATUS_VERIFY_TTL_MS) {
+    return cached.authInvalid;
+  }
+  const authInvalid = !(await verifySkyloomCredentials(connection));
+  statusVerifyCache.set(key, { verifiedAt: Date.now(), authInvalid });
+  return authInvalid;
+}
+
+/** Record a fresh verify outcome (used after a successful connect). */
+function setStatusVerifyCache(userId, authInvalid) {
+  statusVerifyCache.set(String(userId), {
+    verifiedAt: Date.now(),
+    authInvalid: Boolean(authInvalid),
+  });
+}
+
+/** Drop the cached verify outcome for a user (used on disconnect). */
+function clearStatusVerifyCache(userId) {
+  statusVerifyCache.delete(String(userId));
+}
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function getSkyloomVideoDir() {
@@ -338,6 +377,20 @@ async function connectSkyloom(userId, { skyloomUrl, skyloomUser, password }) {
   const owner = new mongoose.Types.ObjectId(String(userId));
   const previous = await SkyloomConnection.findOne({ userId: owner }).lean();
   const passwordEnc = await encryptV2(password);
+  // Fix 1 (verify-before-save): the old code saved the connection and returned
+  // "Connected" before ever logging in, so a wrong password looked connected
+  // until the next /status poll. Log in with the submitted credentials first;
+  // a 401 returns SKYLOOM_AUTH_FAILED and nothing is written. A transient
+  // failure (unreachable / rate-limited / API error) also throws, so no
+  // connection is stored on an unverified claim either.
+  const authOk = await verifySkyloomCredentials({
+    skyloomUrl: url,
+    skyloomUser: user,
+    passwordEnc,
+  });
+  if (!authOk) {
+    throw skyloomError('Skyloom credentials are not valid', 'SKYLOOM_AUTH_FAILED', 401);
+  }
   // A new server URL means a different history: reset the cursor so its runs sync fresh.
   const urlChanged = !previous || previous.skyloomUrl !== url;
   const connection = await SkyloomConnection.findOneAndUpdate(
@@ -357,6 +410,9 @@ async function connectSkyloom(userId, { skyloomUrl, skyloomUser, password }) {
   await writeAudit(String(userId), 'connect', 'skyloomConnection', String(userId), 'settings', {
     skyloomUrl: url,
   });
+  // The credentials were just verified live: the next /status poll can trust
+  // that result until the cache expires instead of logging in again.
+  setStatusVerifyCache(String(userId), false);
   return {
     connected: true,
     skyloomUrl: connection.skyloomUrl,
@@ -370,6 +426,8 @@ async function disconnectSkyloom(userId) {
   const deleted = await SkyloomConnection.findOneAndDelete({
     userId: new mongoose.Types.ObjectId(String(userId)),
   });
+  // The stored credentials are gone: a cached "valid" verdict must not survive.
+  clearStatusVerifyCache(userId);
   if (deleted) {
     await writeAudit(userId, 'disconnect', 'skyloomConnection', userId, 'settings', {});
   }
@@ -589,6 +647,9 @@ module.exports = {
   listSkyloomRuns,
   downloadSkyloomVideo,
   verifySkyloomCredentials,
+  checkSkyloomAuthCached,
+  setStatusVerifyCache,
+  clearStatusVerifyCache,
   connectSkyloom,
   disconnectSkyloom,
   syncSkyloomForUser,
@@ -596,6 +657,7 @@ module.exports = {
   countLibraryDocuments,
   FIRST_SYNC_CAP,
   MAX_VIDEO_BYTES,
+  STATUS_VERIFY_TTL_MS,
   FREE_CAP_MESSAGE,
   SKYLOOM_DEFAULT_USER,
 };

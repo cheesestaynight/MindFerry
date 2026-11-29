@@ -1,7 +1,8 @@
 'use strict';
 // MindFerry x Skyloom Library sync routes. Build only, 2026-11-28.
-// POST /api/skyloom/connect saves the Skyloom server URL + web credentials
-// (encrypted at rest) for the user. POST /api/skyloom/sync-now starts a
+// POST /api/skyloom/connect verifies the Skyloom server URL + web credentials
+// against the Skyloom server BEFORE saving them (a wrong password returns 401
+// and nothing is stored). POST /api/skyloom/sync-now starts a
 // background sync (202, poll GET /status). Sync runs in the background because
 // a first sync downloads video files and can take minutes.
 const express = require('express');
@@ -12,6 +13,7 @@ const { requireJwtAuth } = require('~/server/middleware');
 const {
   SkyloomConnection,
   verifySkyloomCredentials,
+  checkSkyloomAuthCached,
   connectSkyloom,
   disconnectSkyloom,
   syncSkyloomForUser,
@@ -50,10 +52,12 @@ router.get('/status', requireJwtAuth, async (req, res) => {
     }
     // Verify the stored credentials against the Skyloom server: a changed
     // password must not keep reporting "Connected". Only a 401 counts as dead
-    // auth; transient errors leave the previous state untouched.
+    // auth; transient errors leave the previous state untouched. The check is
+    // cached ~60s per user so an open Settings panel cannot burn the
+    // server's login rate limit one poll at a time.
     let authInvalid = false;
     try {
-      authInvalid = !(await verifySkyloomCredentials(connection));
+      authInvalid = await checkSkyloomAuthCached(userId, connection);
     } catch (err) {
       logger.warn('[skyloom] status credential check failed', err);
     }
@@ -67,6 +71,7 @@ router.get('/status', requireJwtAuth, async (req, res) => {
         authInvalid: true,
         configured: true,
         skyloomUrl: connection.skyloomUrl || '',
+        skyloomUser: connection.skyloomUser || '',
         lastSyncAt: connection.lastSyncAt || null,
         lastSyncStatus: 'auth_failed',
         lastSyncCounts: connection.lastSyncCounts || {},
@@ -80,6 +85,7 @@ router.get('/status', requireJwtAuth, async (req, res) => {
       connected: true,
       configured: true,
       skyloomUrl: connection.skyloomUrl || '',
+      skyloomUser: connection.skyloomUser || '',
       lastSyncAt: connection.lastSyncAt || null,
       lastSyncStatus: connection.lastSyncStatus || 'never',
       lastSyncCounts: connection.lastSyncCounts || {},
@@ -108,8 +114,14 @@ router.post('/connect', requireJwtAuth, async (req, res) => {
     const connected = await connectSkyloom(userIdOf(req), { skyloomUrl, skyloomUser, password });
     return res.json(connected);
   } catch (err) {
-    const status =
-      err.code === 'SKYLOOM_INVALID_URL' || err.code === 'SKYLOOM_INVALID_PASSWORD' ? 400 : 500;
+    // connectSkyloom throws coded errors with a status for auth (401) and
+    // rate-limit (429) failures; validation stays 400, anything else is 500.
+    let status = 500;
+    if (typeof err.status === 'number') {
+      status = err.status;
+    } else if (err.code === 'SKYLOOM_INVALID_URL' || err.code === 'SKYLOOM_INVALID_PASSWORD') {
+      status = 400;
+    }
     return res
       .status(status)
       .json({ code: err.code || 'SKYLOOM_CONNECT_FAILED', message: err.message });

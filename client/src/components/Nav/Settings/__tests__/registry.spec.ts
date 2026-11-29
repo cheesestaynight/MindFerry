@@ -185,4 +185,37 @@ describe('settings registry', () => {
       expect(emailChangeEntry?.show?.({ ...settingsContext, allowEmailChange: false })).toBe(false);
     });
   });
+
+  describe('Connectors tab placement', () => {
+    const skyloomEntry = registry.find((entry) => entry.id === 'skyloom');
+    const raindropEntry = registry.find((entry) => entry.id === 'raindrop');
+
+    it('places Skyloom and Raindrop in the Connectors tab, not Account billing', () => {
+      expect(skyloomEntry).toMatchObject({
+        tab: SettingsTabValues.CONNECTORS,
+        section: 'connectors',
+      });
+      expect(raindropEntry).toMatchObject({
+        tab: SettingsTabValues.CONNECTORS,
+        section: 'connectors',
+      });
+    });
+
+    it('has a Connectors tab with a connectors section', () => {
+      const tab = TABS.find((t) => t.id === SettingsTabValues.CONNECTORS);
+      expect(tab).toBeDefined();
+      expect(tab?.sections.map((s) => s.id)).toContain('connectors');
+    });
+
+    it('keeps the Account billing section to billing entries only', () => {
+      const billing = registry.filter(
+        (entry) => entry.tab === SettingsTabValues.ACCOUNT && entry.section === 'billing',
+      );
+      expect(billing.map((entry) => entry.id).sort()).toEqual([
+        'autoRefill',
+        'subscription',
+        'tokenCredits',
+      ]);
+    });
+  });
 });
