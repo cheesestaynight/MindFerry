@@ -32,6 +32,7 @@ COPY --chown=node:node client/package.json ./client/package.json
 COPY --chown=node:node packages/data-provider/package.json ./packages/data-provider/package.json
 COPY --chown=node:node packages/data-schemas/package.json ./packages/data-schemas/package.json
 COPY --chown=node:node packages/api/package.json ./packages/api/package.json
+COPY --chown=node:node mcp-servers/skyloom/package.json ./mcp-servers/skyloom/package.json
 
 RUN \
     # Allow mounting of these files, which have no default
@@ -60,6 +61,9 @@ ARG VITE_MCP_SANDBOX_URL=
 RUN \
     # React client build with configurable memory
     NODE_OPTIONS="--max-old-space-size=${NODE_MAX_OLD_SPACE_SIZE}" npm run frontend && \
+    # Skyloom MCP bridge: compile the stdio server (its dist/ is what
+    # librechat.yaml spawns). Built before prune so tsc is still available.
+    npm run build:mcp-skyloom && \
     npm prune --production && \
     npm cache clean --force
 
