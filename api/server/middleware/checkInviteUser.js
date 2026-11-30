@@ -5,7 +5,10 @@ const getInvite = (encodedToken, email) =>
   getInviteFn(encodedToken, email, { createToken, findToken });
 
 async function checkInviteUser(req, res, next) {
-  const token = req.body.token;
+  /** A body-less POST (no Content-Type, so no JSON parser ran) leaves
+   *  req.body undefined. Reading .token off it threw a 500 before the
+   *  registration-disabled check could answer 403. */
+  const token = req.body?.token;
 
   if (!token || token === 'undefined') {
     next();

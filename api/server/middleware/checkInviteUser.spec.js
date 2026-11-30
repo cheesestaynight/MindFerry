@@ -67,4 +67,16 @@ describe('checkInviteUser', () => {
     expect(next).toHaveBeenCalledTimes(1);
     expect(mockGetInvite).not.toHaveBeenCalled();
   });
+
+  it('passes straight through when the request has no body at all', async () => {
+    /** A body-less POST leaves req.body undefined (no Content-Type, so no
+     *  JSON parser ran). It used to throw a 500 here, before the
+     *  registration-disabled check could answer 403. */
+    const next = jest.fn();
+
+    await checkInviteUser({}, buildRes(), next);
+
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(mockGetInvite).not.toHaveBeenCalled();
+  });
 });
