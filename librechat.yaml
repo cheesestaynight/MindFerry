@@ -57,6 +57,7 @@ endpoints:
   agents:
     capabilities:
       - 'memory'
+      - 'tools'
     toolApproval:
       enabled: true
       mode: default
@@ -108,6 +109,8 @@ agentBridge:
   enabled: true
   approvals:
     enabled: true
+    vaultNotes:
+      enabled: true
   roles:
     enabled: true
     fileRolesEnabled: true
