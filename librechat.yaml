@@ -60,6 +60,12 @@ endpoints:
     toolApproval:
       enabled: true
       mode: default
+      # Skyloom spending tool: always ask, on every call. allowAlways defaults
+      # to false, so this is defense-in-depth — even if someone later enables
+      # allowAlways, a tool on the ask list is never eligible for it
+      # (isToolAllowAlwaysEligible). Tool names use the _mcp_ delimiter.
+      ask:
+        - 'queue_batch_mcp_skyloom'
   custom:
     - name: 'FreeLLMAPI'
       apiKey: '${FREELLMAPI_KEY}'
@@ -150,6 +156,28 @@ mcpServers:
       scope: read write
       # MindFerry enum: default_post sends client_secret_post at token exchange.
       token_exchange_method: default_post
+
+  # Skyloom MCP bridge - MindFerry x Skyloom, added 2026-11-30, build only.
+  # Stdio server spawned by LibreChat inside the backend container; the
+  # "Skyloom" Assistant queues video/image batches from chat through it.
+  # It talks to the Skyloom web server's REST API with the stored
+  # SkyloomConnection credentials (same document Phase 2a uses); no provider
+  # key ever leaves Skyloom. MONGO_URI / CREDS_KEY / CREDS_IV reach the child
+  # ONLY via MindFerry's loadCustomConfig {{VAR}} wrapper, which resolves them
+  # at config-load time from the backend process env — the stock loader never
+  # substitutes, and processMCPEnv would refuse these three as sensitive vars
+  # if the placeholders survived to it. Do not move these values anywhere else.
+  skyloom:
+    command: node
+    args:
+      - /app/mcp-servers/skyloom/dist/index.js
+    startup: false
+    env:
+      MONGO_URI: '{{MONGO_URI}}'
+      CREDS_KEY: '{{CREDS_KEY}}'
+      CREDS_IV: '{{CREDS_IV}}'
+      SKYLOOM_DAILY_CAP_USD: '10'
+      SKYLOOM_MONTHLY_CAP_USD: '50'
 
 # Unified Context API (L3 v1) - VPS only.
 context:

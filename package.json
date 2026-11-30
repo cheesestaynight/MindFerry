@@ -9,7 +9,8 @@
   "workspaces": [
     "api",
     "client",
-    "packages/*"
+    "packages/*",
+    "mcp-servers/*"
   ],
   "scripts": {
     "prepare": "node -e \"import('husky').then((h) => h.default()).catch(() => {})\"",
@@ -159,7 +160,8 @@
     "migrate:code-file-duplicates:batch": "node config/migrate-code-file-duplicates.js --batch-size=50",
     "lighthouse": "npm run e2e:prepare && npm run lighthouse:run",
     "lighthouse:run": "playwright test --config=e2e/playwright.config.lighthouse.ts",
-    "lighthouse:regression": "cross-env LIGHTHOUSE_REGRESSION=serial-reads npm run lighthouse:run"
+    "lighthouse:regression": "cross-env LIGHTHOUSE_REGRESSION=serial-reads npm run lighthouse:run",
+    "build:mcp-skyloom": "cd mcp-servers/skyloom && npm run build"
   },
   "repository": {
     "type": "git",
