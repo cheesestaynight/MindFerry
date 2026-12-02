@@ -79,6 +79,7 @@ import {
   type AuditLogMethods,
 } from './auditLog';
 import { createShareMethods, type ShareMethods } from './share';
+import { createStripeEventMethods, type StripeEventMethods } from './stripeEvent';
 /* Tier 1 — Simple CRUD */
 import { createActionMethods, type ActionMethods } from './action';
 import { createAssistantMethods, type AssistantMethods } from './assistant';
@@ -274,6 +275,7 @@ export type AllMethods = ToolApprovalGrantStorage &
   SystemGrantMethods &
   AuditLogMethods &
   ShareMethods &
+  StripeEventMethods &
   AccessRoleMethods &
   PluginAuthMethods &
   ActionMethods &
@@ -521,6 +523,7 @@ export function createMethods(
     ...systemGrantMethods,
     ...createAuditLogMethods(mongoose),
     ...createShareMethods(mongoose),
+    ...createStripeEventMethods(mongoose),
     ...createPluginAuthMethods(mongoose),
     /* Tier 1 */
     ...actionMethods,
@@ -595,6 +598,7 @@ export type {
   SystemGrantMethods,
   AuditLogMethods,
   ShareMethods,
+  StripeEventMethods,
   AccessRoleMethods,
   PluginAuthMethods,
   ActionMethods,

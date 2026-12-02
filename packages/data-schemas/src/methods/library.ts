@@ -1,6 +1,20 @@
 import { Types } from 'mongoose';
 import { createHash, randomBytes } from 'crypto';
+import type { Model } from 'mongoose';
 import type {
+  AdminLibraryBrief,
+  AdminLibraryBriefDetail,
+  AdminLibraryBriefListPage,
+  AdminLibraryBriefListQuery,
+  AdminLibraryDocument,
+  AdminLibraryDocumentDeleteInfo,
+  AdminLibraryDocumentDetail,
+  AdminLibraryDocumentListPage,
+  AdminLibraryDocumentListQuery,
+  AdminLibraryShareDeleteInfo,
+  AdminLibraryShareListPage,
+  AdminLibraryShareRow,
+  IUser,
   LibraryAnchorRecord,
   LibraryBookInput,
   LibraryBriefInput,
@@ -292,6 +306,32 @@ export interface LibraryMethods {
   deleteLibraryShare: (userId: string, documentId: string) => Promise<boolean>;
   /** What a public token points at, or `null` when no link has that token (any more). */
   findLibraryShareByToken: (token: string) => Promise<LibraryShareTarget | null>;
+  /** Admin-only reads: every library document with its owner, newest first. */
+  listAdminLibraryDocuments: (
+    query: AdminLibraryDocumentListQuery,
+  ) => Promise<AdminLibraryDocumentListPage>;
+  /** Admin-only read: one document with its body and its owner. `null` when there is none. */
+  getAdminLibraryDocument: (id: string) => Promise<AdminLibraryDocumentDetail | null>;
+  /**
+   * Admin-only delete: the document plus its highlights, progress, units,
+   * resources, sources, shares and sessions — the same cascade as
+   * `deleteLibraryDocument`, without scoping to an owner. `null` when there is none.
+   */
+  deleteAdminLibraryDocument: (id: string) => Promise<AdminLibraryDocumentDeleteInfo | null>;
+  /** Admin-only reads: briefs with their owners, newest first. The list never carries `markdown`/`html`. */
+  listAdminLibraryBriefs: (query: AdminLibraryBriefListQuery) => Promise<AdminLibraryBriefListPage>;
+  /** Admin-only read: one brief with its rendered body and its owner. `null` when there is none. */
+  getAdminLibraryBrief: (id: string) => Promise<AdminLibraryBriefDetail | null>;
+  /** Admin-only reads: every public link with its document title and owner, newest first. */
+  listAdminLibraryShares: (query: {
+    limit: number;
+    offset?: number;
+  }) => Promise<AdminLibraryShareListPage>;
+  /**
+   * Admin-only revoke: withdraws a public link by deleting its row — the same
+   * mechanism as `deleteLibraryShare`. `null` when there is none.
+   */
+  deleteAdminLibraryShare: (id: string) => Promise<AdminLibraryShareDeleteInfo | null>;
   /**
    * Adds books read somewhere else, skipping any whose `externalId` is already there. Nothing the person
    * has since changed on a book already there is touched.
@@ -535,7 +575,6 @@ function toBriefRecord(doc: ILibraryBrief): LibraryBriefRecord {
     updatedAt: doc.updatedAt,
   };
 }
-
 
 export function createLibraryMethods(mongoose: typeof import('mongoose')): LibraryMethods {
   async function saveLibraryDocument(
@@ -1177,97 +1216,136 @@ export function createLibraryMethods(mongoose: typeof import('mongoose')): Libra
   }
 
   /**
- * Common English words that carry no topic, so they never earn a title bonus.
- * Query terms that do carry the topic (claude, code, codex, gemini, cli, ...)
- * are not in this list.
- */
-const LIBRARY_SEARCH_STOPWORDS = new Set([
-  'a', 'an', 'and', 'are', 'as', 'at', 'be', 'been', 'but', 'by', 'can', 'could', 'did',
-  'do', 'does', 'for', 'from', 'has', 'have', 'how', 'in', 'is', 'it', 'its', 'of', 'on',
-  'or', 'that', 'the', 'to', 'was', 'were', 'what', 'when', 'where', 'which', 'who', 'why',
-  'will', 'with', 'would', 'you', 'your',
-]);
+   * Common English words that carry no topic, so they never earn a title bonus.
+   * Query terms that do carry the topic (claude, code, codex, gemini, cli, ...)
+   * are not in this list.
+   */
+  const LIBRARY_SEARCH_STOPWORDS = new Set([
+    'a',
+    'an',
+    'and',
+    'are',
+    'as',
+    'at',
+    'be',
+    'been',
+    'but',
+    'by',
+    'can',
+    'could',
+    'did',
+    'do',
+    'does',
+    'for',
+    'from',
+    'has',
+    'have',
+    'how',
+    'in',
+    'is',
+    'it',
+    'its',
+    'of',
+    'on',
+    'or',
+    'that',
+    'the',
+    'to',
+    'was',
+    'were',
+    'what',
+    'when',
+    'where',
+    'which',
+    'who',
+    'why',
+    'will',
+    'with',
+    'would',
+    'you',
+    'your',
+  ]);
 
-/**
- * A document shorter than this is a snippet, not a source to compare against.
- * Library text comes from Raindrop excerpts, so most documents are short;
- * 50 words keeps the bar low while still filtering one-sentence posts.
- */
-const MIN_SUBSTANCE_WORDS = 50;
+  /**
+   * A document shorter than this is a snippet, not a source to compare against.
+   * Library text comes from Raindrop excerpts, so most documents are short;
+   * 50 words keeps the bar low while still filtering one-sentence posts.
+   */
+  const MIN_SUBSTANCE_WORDS = 50;
 
-/**
- * How much extra a document earns for being long enough to discuss the
- * topic, on top of `substanceBonus`. It grows with the log of the word
- * count past the substance bar and stops at +0.6 (reached at 200 words),
- * so a very long document cannot outrank a more relevant one on length
- * alone. A 60-word post adds ~0.08, a 100-word document ~0.30, and a
- * 200-word document the full 0.6.
- */
-const MAX_DEPTH_BONUS = 0.6;
+  /**
+   * How much extra a document earns for being long enough to discuss the
+   * topic, on top of `substanceBonus`. It grows with the log of the word
+   * count past the substance bar and stops at +0.6 (reached at 200 words),
+   * so a very long document cannot outrank a more relevant one on length
+   * alone. A 60-word post adds ~0.08, a 100-word document ~0.30, and a
+   * 200-word document the full 0.6.
+   */
+  const MAX_DEPTH_BONUS = 0.6;
 
-/**
- * How much each distinct query term covered by the title is worth, on
- * top of `titleBonus`. A title that names more of the question's terms is
- * more likely to be about the question than one that mentions a single
- * tool, so covering three terms beats covering two even when the title
- * bonus itself is capped. Capped at +0.75, so a title that merely lists
- * the tools still cannot dominate.
- */
-const COVERAGE_PER_TERM = 0.17;
-const MAX_COVERAGE_BONUS = 0.75;
+  /**
+   * How much each distinct query term covered by the title is worth, on
+   * top of `titleBonus`. A title that names more of the question's terms is
+   * more likely to be about the question than one that mentions a single
+   * tool, so covering three terms beats covering two even when the title
+   * bonus itself is capped. Capped at +0.75, so a title that merely lists
+   * the tools still cannot dominate.
+   */
+  const COVERAGE_PER_TERM = 0.17;
+  const MAX_COVERAGE_BONUS = 0.75;
 
-/**
- * Re-rank MongoDB $text candidates. $text textScore rewards term density, so a
- * one-sentence post that lists every query term outranks a longer document
- * that discusses the topic. The adjusted score keeps textScore as the base
- * and adds four bounded signals from the summary projection: title relevance
- * (+0.25 per distinct query term present as a whole word in the title,
- * capped at +0.5, so a title that merely lists the tools cannot dominate),
- * substance (log10(wordCount + 1) - 1, floored at 0, so
- * a 10-word post adds ~0 and a 200+ word document adds ~1.3), depth
- * (log10(wordCount / 50), floored at 0 and capped at +0.6, so a document
- * keeps earning for length up to 200 words and no further), and title
- * coverage (+0.17 per distinct query term present in the title, capped
- * at +0.75, so a document that covers more of the question's terms
- * outranks one that only repeats a single term). Documents
- * under MIN_SUBSTANCE_WORDS rank below every document that clears the bar.
- */
-function rankLibrarySearchResults(
-  docs: (ILibraryDocument & { score?: number })[],
-  query: string,
-): (ILibraryDocument & { score?: number })[] {
-  const terms = [...new Set(query.toLowerCase().split(/[^a-z0-9]+/))].filter(
-    (term) => term.length > 1 && !LIBRARY_SEARCH_STOPWORDS.has(term),
-  );
-  const ranked = docs.map((doc) => {
-    const titleWords = new Set((doc.title ?? '').toLowerCase().split(/[^a-z0-9]+/));
-    const titleHits = terms.filter((term) => titleWords.has(term)).length;
-    const titleBonus = Math.min(0.5, 0.25 * titleHits);
-    const substanceBonus = Math.max(0, Math.log10((doc.wordCount ?? 0) + 1) - 1);
-    const depthBonus = Math.min(
-      MAX_DEPTH_BONUS,
-      Math.max(0, Math.log10((doc.wordCount ?? 0) / 50)),
+  /**
+   * Re-rank MongoDB $text candidates. $text textScore rewards term density, so a
+   * one-sentence post that lists every query term outranks a longer document
+   * that discusses the topic. The adjusted score keeps textScore as the base
+   * and adds four bounded signals from the summary projection: title relevance
+   * (+0.25 per distinct query term present as a whole word in the title,
+   * capped at +0.5, so a title that merely lists the tools cannot dominate),
+   * substance (log10(wordCount + 1) - 1, floored at 0, so
+   * a 10-word post adds ~0 and a 200+ word document adds ~1.3), depth
+   * (log10(wordCount / 50), floored at 0 and capped at +0.6, so a document
+   * keeps earning for length up to 200 words and no further), and title
+   * coverage (+0.17 per distinct query term present in the title, capped
+   * at +0.75, so a document that covers more of the question's terms
+   * outranks one that only repeats a single term). Documents
+   * under MIN_SUBSTANCE_WORDS rank below every document that clears the bar.
+   */
+  function rankLibrarySearchResults(
+    docs: (ILibraryDocument & { score?: number })[],
+    query: string,
+  ): (ILibraryDocument & { score?: number })[] {
+    const terms = [...new Set(query.toLowerCase().split(/[^a-z0-9]+/))].filter(
+      (term) => term.length > 1 && !LIBRARY_SEARCH_STOPWORDS.has(term),
     );
-    const coverageBonus = Math.min(MAX_COVERAGE_BONUS, COVERAGE_PER_TERM * titleHits);
-    return {
-      doc,
-      substantive: (doc.wordCount ?? 0) >= MIN_SUBSTANCE_WORDS,
-      score: (doc.score ?? 0) + titleBonus + substanceBonus + depthBonus + coverageBonus,
-    };
-  });
-  ranked.sort((a, b) => {
-    if (a.substantive !== b.substantive) {
-      return a.substantive ? -1 : 1;
-    }
-    return b.score - a.score;
-  });
-  return ranked.map(({ doc }) => doc);
-}
+    const ranked = docs.map((doc) => {
+      const titleWords = new Set((doc.title ?? '').toLowerCase().split(/[^a-z0-9]+/));
+      const titleHits = terms.filter((term) => titleWords.has(term)).length;
+      const titleBonus = Math.min(0.5, 0.25 * titleHits);
+      const substanceBonus = Math.max(0, Math.log10((doc.wordCount ?? 0) + 1) - 1);
+      const depthBonus = Math.min(
+        MAX_DEPTH_BONUS,
+        Math.max(0, Math.log10((doc.wordCount ?? 0) / 50)),
+      );
+      const coverageBonus = Math.min(MAX_COVERAGE_BONUS, COVERAGE_PER_TERM * titleHits);
+      return {
+        doc,
+        substantive: (doc.wordCount ?? 0) >= MIN_SUBSTANCE_WORDS,
+        score: (doc.score ?? 0) + titleBonus + substanceBonus + depthBonus + coverageBonus,
+      };
+    });
+    ranked.sort((a, b) => {
+      if (a.substantive !== b.substantive) {
+        return a.substantive ? -1 : 1;
+      }
+      return b.score - a.score;
+    });
+    return ranked.map(({ doc }) => doc);
+  }
 
-async function searchLibraryDocuments(
+  async function searchLibraryDocuments(
     userId: string,
     query: string,
-  limit: number = 20,
+    limit: number = 20,
     options?: { minWordCount?: number },
   ): Promise<LibraryDocumentSummary[]> {
     const term = query.trim();
@@ -1276,16 +1354,16 @@ async function searchLibraryDocuments(
     }
     const LibraryDocument = mongoose.models.LibraryDocument;
     const docs = (await LibraryDocument.find(
-    {
-      userId: toObjectId(userId),
-      $text: { $search: term },
-      // Ask retrieval only: skip title-only documents (wordCount below
-      // the Ask minimum) - they carry no citable content. The library
-      // search leaves minWordCount unset, so it still finds them.
-      ...(options?.minWordCount !== undefined
-        ? { wordCount: { $gte: options.minWordCount } }
-        : {}),
-    },
+      {
+        userId: toObjectId(userId),
+        $text: { $search: term },
+        // Ask retrieval only: skip title-only documents (wordCount below
+        // the Ask minimum) - they carry no citable content. The library
+        // search leaves minWordCount unset, so it still finds them.
+        ...(options?.minWordCount !== undefined
+          ? { wordCount: { $gte: options.minWordCount } }
+          : {}),
+      },
       { ...SUMMARY_PROJECTION, score: { $meta: 'textScore' } },
     )
       .sort({ score: { $meta: 'textScore' } })
@@ -1659,9 +1737,7 @@ async function searchLibraryDocuments(
     ).lean()) as unknown as ILibraryProgress;
     return toProgressRecord(doc);
   }
-  async function createLibraryBrief(
-    input: LibraryBriefInput,
-  ): Promise<LibraryBriefRecord> {
+  async function createLibraryBrief(input: LibraryBriefInput): Promise<LibraryBriefRecord> {
     const doc = (await mongoose.models.LibraryBrief.create({
       userId: toObjectId(input.userId),
       question: input.question,
@@ -1701,10 +1777,7 @@ async function searchLibraryDocuments(
     return doc ? toBriefRecord(doc) : null;
   }
 
-  async function listLibraryBriefs(
-    userId: string,
-    limit = 20,
-  ): Promise<LibraryBriefRecord[]> {
+  async function listLibraryBriefs(userId: string, limit = 20): Promise<LibraryBriefRecord[]> {
     const docs = (await mongoose.models.LibraryBrief.find({ userId: toObjectId(userId) })
       .sort({ createdAt: -1 })
       .limit(limit)
@@ -2318,6 +2391,293 @@ async function searchLibraryDocuments(
     };
   }
 
+  /**
+   * Admin-only owner lookup: one User read for the given ids. The map holds
+   * only users that still exist, so a missing key means the owner is gone.
+   */
+  type LibraryOwnerMap = Map<string, { email: string | null; name: string | null }>;
+
+  async function findLibraryOwners(userIds: string[]): Promise<LibraryOwnerMap> {
+    const owners: LibraryOwnerMap = new Map();
+    const unique = [...new Set(userIds)].filter((id) => Types.ObjectId.isValid(id));
+    if (unique.length === 0) {
+      return owners;
+    }
+    const User = mongoose.models.User as Model<IUser>;
+    const docs = (await User.find(
+      { _id: { $in: unique.map(toObjectId) } },
+      'name username email',
+    ).lean()) as unknown as Array<Pick<IUser, '_id' | 'name' | 'username' | 'email'>>;
+    for (const user of docs) {
+      owners.set(String(user._id), {
+        email: user.email ?? null,
+        name: user.name || user.username || null,
+      });
+    }
+    return owners;
+  }
+
+  /** Admin-only orphan check: every user id that still exists. */
+  async function listLibraryOwnerIds(): Promise<Set<string>> {
+    const User = mongoose.models.User as Model<IUser>;
+    const docs = (await User.find({}, '_id').lean()) as unknown as Array<Pick<IUser, '_id'>>;
+    return new Set(docs.map((user) => String(user._id)));
+  }
+
+  function toAdminDocument(doc: ILibraryDocument, owners: LibraryOwnerMap): AdminLibraryDocument {
+    const ownerId = String(doc.userId);
+    const owner = owners.get(ownerId);
+    return {
+      ...toSummary(doc),
+      ownerId,
+      ownerEmail: owner?.email ?? null,
+      ownerName: owner?.name ?? null,
+      orphaned: !owners.has(ownerId),
+    };
+  }
+
+  function toAdminDocumentDetail(
+    doc: ILibraryDocument,
+    owners: LibraryOwnerMap,
+  ): AdminLibraryDocumentDetail {
+    return { ...toAdminDocument(doc, owners), contentHtml: doc.contentHtml, text: doc.text };
+  }
+
+  function toAdminBrief(doc: ILibraryBrief, owners: LibraryOwnerMap): AdminLibraryBrief {
+    const owner = owners.get(String(doc.userId));
+    return {
+      id: String(doc._id),
+      userId: String(doc.userId),
+      question: doc.question,
+      language: doc.language,
+      documentIds: (doc.documentIds ?? []).map((id) => String(id)),
+      status: doc.status,
+      wordCount: doc.wordCount ?? 0,
+      sourcesUsed: doc.sourcesUsed ?? 0,
+      costUsd: doc.costUsd ?? 0,
+      inputTokens: doc.inputTokens ?? 0,
+      outputTokens: doc.outputTokens ?? 0,
+      error: doc.error ?? null,
+      createdAt: doc.createdAt,
+      updatedAt: doc.updatedAt,
+      ownerEmail: owner?.email ?? null,
+      ownerName: owner?.name ?? null,
+    };
+  }
+
+  function toAdminBriefDetail(
+    doc: ILibraryBrief,
+    owners: LibraryOwnerMap,
+  ): AdminLibraryBriefDetail {
+    return {
+      ...toAdminBrief(doc, owners),
+      markdown: doc.markdown ?? null,
+      html: doc.html ?? null,
+    };
+  }
+
+  async function listAdminLibraryDocuments(
+    query: AdminLibraryDocumentListQuery,
+  ): Promise<AdminLibraryDocumentListPage> {
+    const LibraryDocument = mongoose.models.LibraryDocument;
+    const filter: Record<string, unknown> = {};
+    if (query.owner) {
+      if (!Types.ObjectId.isValid(query.owner)) {
+        return { documents: [], total: 0 };
+      }
+      filter.userId = toObjectId(query.owner);
+    }
+    if (query.kind) {
+      filter.kind = query.kind;
+    }
+    if (query.source === 'web') {
+      filter['source.provider'] = { $exists: false };
+    } else if (query.source) {
+      filter['source.provider'] = query.source;
+    }
+    const sort: Record<string, 1 | -1> = { createdAt: -1, _id: -1 };
+    const limit = query.limit;
+    const offset = query.offset ?? 0;
+    if (query.orphan === undefined) {
+      const [docs, total] = await Promise.all([
+        LibraryDocument.find(filter, SUMMARY_PROJECTION)
+          .sort(sort)
+          .skip(offset)
+          .limit(limit)
+          .lean(),
+        LibraryDocument.countDocuments(filter),
+      ]);
+      const typed = docs as unknown as ILibraryDocument[];
+      const owners = await findLibraryOwners(typed.map((d) => String(d.userId)));
+      return { documents: typed.map((d) => toAdminDocument(d, owners)), total };
+    }
+    /**
+     * Orphanhood is a join against the User collection, so it cannot be
+     * expressed in the document filter: read the filtered set, keep the side
+     * asked for, then page. Bounded by the filtered set, as the deployment's
+     * orphan-balance list does with the same two-collection read.
+     */
+    const knownOwners = await listLibraryOwnerIds();
+    const docs = (await LibraryDocument.find(filter, SUMMARY_PROJECTION)
+      .sort(sort)
+      .lean()) as unknown as ILibraryDocument[];
+    const kept = docs.filter((d) =>
+      query.orphan ? !knownOwners.has(String(d.userId)) : knownOwners.has(String(d.userId)),
+    );
+    const page = kept.slice(offset, offset + limit);
+    const owners = await findLibraryOwners(page.map((d) => String(d.userId)));
+    return { documents: page.map((d) => toAdminDocument(d, owners)), total: kept.length };
+  }
+
+  async function getAdminLibraryDocument(id: string): Promise<AdminLibraryDocumentDetail | null> {
+    if (!Types.ObjectId.isValid(id)) {
+      return null;
+    }
+    const doc = (await mongoose.models.LibraryDocument.findOne({
+      _id: toObjectId(id),
+    }).lean()) as unknown as ILibraryDocument | null;
+    if (!doc) {
+      return null;
+    }
+    const owners = await findLibraryOwners([String(doc.userId)]);
+    return toAdminDocumentDetail(doc, owners);
+  }
+
+  async function deleteAdminLibraryDocument(
+    id: string,
+  ): Promise<AdminLibraryDocumentDeleteInfo | null> {
+    if (!Types.ObjectId.isValid(id)) {
+      return null;
+    }
+    const doc = (await mongoose.models.LibraryDocument.findOne(
+      { _id: toObjectId(id) },
+      { userId: 1, title: 1 },
+    ).lean()) as unknown as Pick<ILibraryDocument, 'userId' | 'title'> | null;
+    if (!doc) {
+      return null;
+    }
+    const owner = toObjectId(String(doc.userId));
+    const documentId = toObjectId(id);
+    await mongoose.models.LibraryDocument.deleteOne({ _id: documentId });
+    /** Same cascade as `deleteLibraryDocument`: highlights, progress, units,
+     * resources, sources, shares and sessions of this document go with it. */
+    await Promise.all([
+      mongoose.models.LibraryHighlight.deleteMany({ userId: owner, documentId }),
+      mongoose.models.LibraryProgress.deleteMany({ userId: owner, documentId }),
+      mongoose.models.LibraryUnit.deleteMany({ userId: owner, documentId }),
+      mongoose.models.LibraryResource.deleteMany({ userId: owner, documentId }),
+      mongoose.models.LibrarySource.deleteMany({ userId: owner, documentId }),
+      mongoose.models.LibraryShare.deleteMany({ userId: owner, documentId }),
+      mongoose.models.LibrarySession.deleteMany({ userId: owner, documentId }),
+    ]);
+    return { ownerId: String(doc.userId), title: doc.title };
+  }
+
+  async function listAdminLibraryBriefs(
+    query: AdminLibraryBriefListQuery,
+  ): Promise<AdminLibraryBriefListPage> {
+    const filter: Record<string, unknown> = {};
+    if (query.owner) {
+      if (!Types.ObjectId.isValid(query.owner)) {
+        return { briefs: [], total: 0 };
+      }
+      filter.userId = toObjectId(query.owner);
+    }
+    if (query.date) {
+      /** `date` is a UTC calendar day: the half-open day window in UTC. */
+      const start = new Date(`${query.date}T00:00:00.000Z`);
+      filter.createdAt = { $gte: start, $lt: new Date(start.getTime() + DAY_MS) };
+    }
+    const [docs, total] = await Promise.all([
+      mongoose.models.LibraryBrief.find(filter, { markdown: 0, html: 0 })
+        .sort({ createdAt: -1, _id: -1 })
+        .skip(query.offset ?? 0)
+        .limit(query.limit)
+        .lean(),
+      mongoose.models.LibraryBrief.countDocuments(filter),
+    ]);
+    const typed = docs as unknown as ILibraryBrief[];
+    const owners = await findLibraryOwners(typed.map((d) => String(d.userId)));
+    return { briefs: typed.map((d) => toAdminBrief(d, owners)), total };
+  }
+
+  async function getAdminLibraryBrief(id: string): Promise<AdminLibraryBriefDetail | null> {
+    if (!Types.ObjectId.isValid(id)) {
+      return null;
+    }
+    const doc = (await mongoose.models.LibraryBrief.findOne({
+      _id: toObjectId(id),
+    }).lean()) as unknown as ILibraryBrief | null;
+    if (!doc) {
+      return null;
+    }
+    const owners = await findLibraryOwners([String(doc.userId)]);
+    return toAdminBriefDetail(doc, owners);
+  }
+
+  async function listAdminLibraryShares(query: {
+    limit: number;
+    offset?: number;
+  }): Promise<AdminLibraryShareListPage> {
+    const [shares, total] = await Promise.all([
+      mongoose.models.LibraryShare.find({})
+        .sort({ createdAt: -1, _id: -1 })
+        .skip(query.offset ?? 0)
+        .limit(query.limit)
+        .lean(),
+      mongoose.models.LibraryShare.countDocuments({}),
+    ]);
+    const typed = shares as unknown as ILibraryShare[];
+    const docIds = [...new Set(typed.map((s) => String(s.documentId)))].filter((id) =>
+      Types.ObjectId.isValid(id),
+    );
+    const titles = new Map<string, string>();
+    if (docIds.length > 0) {
+      const docs = (await mongoose.models.LibraryDocument.find(
+        { _id: { $in: docIds.map(toObjectId) } },
+        'title',
+      ).lean()) as unknown as Array<Pick<ILibraryDocument, '_id' | 'title'>>;
+      for (const d of docs) {
+        titles.set(String(d._id), d.title);
+      }
+    }
+    const owners = await findLibraryOwners(typed.map((s) => String(s.userId)));
+    const links: AdminLibraryShareRow[] = typed.map((s) => ({
+      id: String(s._id),
+      documentId: String(s.documentId),
+      documentTitle: titles.get(String(s.documentId)) ?? null,
+      ownerId: String(s.userId),
+      ownerEmail: owners.get(String(s.userId))?.email ?? null,
+      token: s.token,
+      createdAt: s.createdAt,
+    }));
+    return { links, total };
+  }
+
+  async function deleteAdminLibraryShare(id: string): Promise<AdminLibraryShareDeleteInfo | null> {
+    if (!Types.ObjectId.isValid(id)) {
+      return null;
+    }
+    const share = (await mongoose.models.LibraryShare.findOne({
+      _id: toObjectId(id),
+    }).lean()) as unknown as ILibraryShare | null;
+    if (!share) {
+      return null;
+    }
+    const doc = (await mongoose.models.LibraryDocument.findOne(
+      { _id: share.documentId },
+      'title',
+    ).lean()) as unknown as Pick<ILibraryDocument, 'title'> | null;
+    /** Withdrawing a public link is deleting its row — the same mechanism as
+     * `deleteLibraryShare`, looked up by share id instead of (owner, document). */
+    await mongoose.models.LibraryShare.deleteOne({ _id: toObjectId(id) });
+    return {
+      ownerId: String(share.userId),
+      documentId: String(share.documentId),
+      documentTitle: doc?.title ?? null,
+    };
+  }
+
   return {
     saveLibraryDocument,
     saveLibraryBook,
@@ -2373,6 +2733,13 @@ async function searchLibraryDocuments(
     upsertLibraryShare,
     deleteLibraryShare,
     findLibraryShareByToken,
+    listAdminLibraryDocuments,
+    getAdminLibraryDocument,
+    deleteAdminLibraryDocument,
+    listAdminLibraryBriefs,
+    getAdminLibraryBrief,
+    listAdminLibraryShares,
+    deleteAdminLibraryShare,
     importLibraryManualBooks,
     createLibraryManualBook,
     saveLibrarySession,
