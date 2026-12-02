@@ -1,6 +1,7 @@
 import type { Model } from 'mongoose';
 import type { ISyncRun, SyncRunClaim, SyncRunRecord, SyncSource, SyncTrigger } from '~/types';
 import { isValidObjectIdString } from '~/utils/objectId';
+import { createIndexesWithRetry } from '~/utils/retry';
 import { SYNC_SOURCES } from '~/types';
 
 /**
@@ -89,17 +90,17 @@ export function createSyncRunMethods(mongoose: typeof import('mongoose')): SyncR
    * indexes at startup, but the cron scripts run with `autoIndex: false`, so
    * the claim builds the index itself the first time — memoized, reset on
    * failure so a later claim retries (same shape as the audit log's
-   * `ensureIndexes`).
+   * `ensureIndexes`). The build goes through `createIndexesWithRetry`: the
+   * engine admits one build per collection at a time, so a raw build issued
+   * while a peer's build runs fails instead of waiting.
    */
   let indexPromise: Promise<unknown> | null = null;
   function ensureIndexes(): Promise<unknown> {
     if (!indexPromise) {
-      indexPromise = model()
-        .createIndexes()
-        .catch((err: unknown) => {
-          indexPromise = null;
-          throw err;
-        });
+      indexPromise = createIndexesWithRetry(model()).catch((err: unknown) => {
+        indexPromise = null;
+        throw err;
+      });
     }
     return indexPromise;
   }
