@@ -163,7 +163,13 @@ describe('BriefView', () => {
   });
 
   it('shows a running brief as generating in the list without selecting it', () => {
-    const running = { ...BRIEF, id: 'brief-2', status: 'running' as const, markdown: null, html: null };
+    const running = {
+      ...BRIEF,
+      id: 'brief-2',
+      status: 'running' as const,
+      markdown: null,
+      html: null,
+    };
     mockBriefs = { data: { briefs: [running] } };
     renderView();
 
