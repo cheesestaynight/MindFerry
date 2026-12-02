@@ -6,10 +6,9 @@
 // --check connects, counts Skyloom connections and exits without syncing.
 // Standalone cron use (docker exec): register the "~" alias like api/server/index.js does.
 //
-// Host crontab (add next to the raindrop-sync line, same schedule — the exact
-// raindrop line could not be read from this machine at build time; confirm it
-// on the VPS when enabling this cron):
-//   0 3 * * * docker exec mindferry-backend node /app/api/server/scripts/skyloom-sync.js
+// Host crontab (add next to the raindrop-sync line, same schedule — both run
+// 03:30 UTC, verified from the live host crontab 2026-12-02):
+//   30 3 * * * docker exec mindferry-backend node /app/api/server/scripts/skyloom-sync.js
 const path = require('path');
 require('module-alias')({ base: path.resolve(__dirname, '../..') });
 const mongoose = require('mongoose');
