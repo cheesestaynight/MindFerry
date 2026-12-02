@@ -7,7 +7,6 @@ import { useShortcutAriaKey, useShortcutHint } from '~/hooks/useKeyboardShortcut
 import { useActivePanel, resolveActivePanel, DEFAULT_PANEL } from '~/Providers';
 import AgentMarketplaceButton from '~/components/Nav/AgentMarketplaceButton';
 import { CLOSE_SIDEBAR_ID } from '~/components/Chat/Menus/OpenSidebar';
-import AdminUsersButton from '~/components/Nav/AdminUsersButton';
 import LibraryButton from '~/components/Nav/LibraryButton';
 import UpgradeButton from '~/components/Nav/UpgradeButton';
 import BridgeButton from '~/components/Nav/BridgeButton';
@@ -149,7 +148,6 @@ function ExpandedPanel({
   const effectiveActive = resolveActivePanel(active, links);
   const isInsightsRoute = location.pathname.startsWith('/insights');
   const isBridgeRoute = location.pathname.startsWith('/bridge');
-  const isAdminUsersRoute = location.pathname.startsWith('/admin/users');
   const isLibraryRoute = location.pathname.startsWith('/library');
 
   const toggleLabel = expanded ? 'com_nav_close_sidebar' : 'com_nav_open_sidebar';
@@ -183,7 +181,6 @@ function ExpandedPanel({
       <LibraryButton />
       <UpgradeButton />
       <BridgeButton />
-      <AdminUsersButton />
       <div className="border-border-inset mx-2 border-b" />
       <div className="flex flex-col gap-1 overflow-y-auto">
         {links.map((link) => (
@@ -195,7 +192,6 @@ function ExpandedPanel({
                 ? isInsightsRoute
                 : !isInsightsRoute &&
                   !isBridgeRoute &&
-                  !isAdminUsersRoute &&
                   !isLibraryRoute &&
                   link.id === effectiveActive
             }
