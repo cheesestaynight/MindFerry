@@ -621,6 +621,12 @@ export function createFakeLibraryMethods() {
       const record = briefs.get(briefId);
       return record && record.userId === userId ? { ...record } : null;
     },
+    async deleteLibraryBrief(userId: string, briefId: string) {
+      const record = briefs.get(briefId);
+      if (!record || record.userId !== userId) return false;
+      briefs.delete(briefId);
+      return true;
+    },
     async saveLibraryUnitText(userId, documentId, index, input, minChars) {
       const doc = documents.get(documentId);
       const unit = units.get(`${documentId}:${index}`);
