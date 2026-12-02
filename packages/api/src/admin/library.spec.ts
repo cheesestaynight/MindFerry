@@ -167,9 +167,7 @@ describe('createAdminLibraryHandlers', () => {
     });
 
     it('passes owner, kind, source and orphan filters through', async () => {
-      const listAdminLibraryDocuments = jest
-        .fn()
-        .mockResolvedValue({ documents: [], total: 0 });
+      const listAdminLibraryDocuments = jest.fn().mockResolvedValue({ documents: [], total: 0 });
       const deps = createDeps({ listAdminLibraryDocuments });
       const handlers = createAdminLibraryHandlers(deps);
       const { req, res } = createReqRes({
@@ -189,9 +187,7 @@ describe('createAdminLibraryHandlers', () => {
     });
 
     it('caps limit at 100', async () => {
-      const listAdminLibraryDocuments = jest
-        .fn()
-        .mockResolvedValue({ documents: [], total: 0 });
+      const listAdminLibraryDocuments = jest.fn().mockResolvedValue({ documents: [], total: 0 });
       const deps = createDeps({ listAdminLibraryDocuments });
       const handlers = createAdminLibraryHandlers(deps);
       const { req, res } = createReqRes({ query: { limit: '500' } });
@@ -327,9 +323,7 @@ describe('createAdminLibraryHandlers', () => {
     });
 
     it('returns 500 audit-failed when the audit write resolves to null', async () => {
-      const deleteAdminLibraryDocument = jest
-        .fn()
-        .mockResolvedValue({ ownerId, title: 'Title' });
+      const deleteAdminLibraryDocument = jest.fn().mockResolvedValue({ ownerId, title: 'Title' });
       const deps = createDeps({
         deleteAdminLibraryDocument,
         recordAuditEntry: jest.fn().mockResolvedValue(null),
@@ -344,9 +338,7 @@ describe('createAdminLibraryHandlers', () => {
     });
 
     it('returns 500 audit-failed when the audit write throws', async () => {
-      const deleteAdminLibraryDocument = jest
-        .fn()
-        .mockResolvedValue({ ownerId, title: 'Title' });
+      const deleteAdminLibraryDocument = jest.fn().mockResolvedValue({ ownerId, title: 'Title' });
       const deps = createDeps({
         deleteAdminLibraryDocument,
         recordAuditEntry: jest.fn().mockRejectedValue(new Error('audit down')),
@@ -375,9 +367,7 @@ describe('createAdminLibraryHandlers', () => {
   describe('listBriefs', () => {
     it('returns briefs without markdown or html', async () => {
       const deps = createDeps({
-        listAdminLibraryBriefs: jest
-          .fn()
-          .mockResolvedValue({ briefs: [mockBrief()], total: 1 }),
+        listAdminLibraryBriefs: jest.fn().mockResolvedValue({ briefs: [mockBrief()], total: 1 }),
       });
       const handlers = createAdminLibraryHandlers(deps);
       const { req, res, status, json } = createReqRes();
@@ -469,9 +459,7 @@ describe('createAdminLibraryHandlers', () => {
   describe('listPublicLinks', () => {
     it('returns links with an absolute public url and no token', async () => {
       const deps = createDeps({
-        listAdminLibraryShares: jest
-          .fn()
-          .mockResolvedValue({ links: [mockShareRow()], total: 1 }),
+        listAdminLibraryShares: jest.fn().mockResolvedValue({ links: [mockShareRow()], total: 1 }),
       });
       const handlers = createAdminLibraryHandlers(deps);
       const { req, res, status, json } = createReqRes();
@@ -495,9 +483,7 @@ describe('createAdminLibraryHandlers', () => {
 
     it('falls back to the bare path when there is no Host header', async () => {
       const deps = createDeps({
-        listAdminLibraryShares: jest
-          .fn()
-          .mockResolvedValue({ links: [mockShareRow()], total: 1 }),
+        listAdminLibraryShares: jest.fn().mockResolvedValue({ links: [mockShareRow()], total: 1 }),
       });
       const handlers = createAdminLibraryHandlers(deps);
       const { req, res, json } = createReqRes({ headers: {} });

@@ -51,9 +51,7 @@ export interface AdminLibraryDeps {
   ) => Promise<AdminLibraryDocumentListPage>;
   getAdminLibraryDocument: (id: string) => Promise<AdminLibraryDocumentDetail | null>;
   deleteAdminLibraryDocument: (id: string) => Promise<AdminLibraryDocumentDeleteInfo | null>;
-  listAdminLibraryBriefs: (
-    query: AdminLibraryBriefListQuery,
-  ) => Promise<AdminLibraryBriefListPage>;
+  listAdminLibraryBriefs: (query: AdminLibraryBriefListQuery) => Promise<AdminLibraryBriefListPage>;
   getAdminLibraryBrief: (id: string) => Promise<AdminLibraryBriefDetail | null>;
   listAdminLibraryShares: (query: {
     limit: number;
@@ -242,7 +240,11 @@ export function createAdminLibraryHandlers(deps: AdminLibraryDeps): {
           { ownerId: deleted.ownerId, source: 'admin' },
         );
       } catch (error) {
-        logger.error('[adminLibrary] document delete audit failed (document already deleted):', id, error);
+        logger.error(
+          '[adminLibrary] document delete audit failed (document already deleted):',
+          id,
+          error,
+        );
       }
       if (!auditId) {
         return res.status(500).json({ error: 'audit-failed' });
@@ -337,7 +339,11 @@ export function createAdminLibraryHandlers(deps: AdminLibraryDeps): {
           { documentId: revoked.documentId, ownerId: revoked.ownerId, source: 'admin' },
         );
       } catch (error) {
-        logger.error('[adminLibrary] public link revoke audit failed (link already revoked):', id, error);
+        logger.error(
+          '[adminLibrary] public link revoke audit failed (link already revoked):',
+          id,
+          error,
+        );
       }
       if (!auditId) {
         return res.status(500).json({ error: 'audit-failed' });
