@@ -100,12 +100,12 @@ export default function BriefView() {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
-      <Link to="/library" className="flex items-center gap-1 text-sm text-text-secondary">
+      <Link to="/library" className="text-text-secondary flex items-center gap-1 text-sm">
         <ArrowLeft className="h-4 w-4" />
         {localize('com_library_brief_back')}
       </Link>
       <h1 className="text-xl font-semibold">{localize('com_library_brief_title')}</h1>
-      <p className="text-sm text-text-secondary">{localize('com_library_brief_hint')}</p>
+      <p className="text-text-secondary text-sm">{localize('com_library_brief_hint')}</p>
       <form
         className="flex flex-col gap-3"
         onSubmit={(event) => {
@@ -120,7 +120,11 @@ export default function BriefView() {
           aria-label={localize('com_library_brief_question')}
           placeholder={localize('com_library_brief_question_placeholder')}
         />
-        <div className="flex flex-wrap gap-2" role="group" aria-label={localize('com_library_brief_language')}>
+        <div
+          className="flex flex-wrap gap-2"
+          role="group"
+          aria-label={localize('com_library_brief_language')}
+        >
           {LANGUAGE_CHOICES.map((entry) => (
             <Button
               key={entry.choice}
@@ -138,10 +142,12 @@ export default function BriefView() {
           <p className="text-sm font-medium">
             {localize('com_library_brief_documents')} ({selectedIds.length}/{MAX_BRIEF_SOURCES})
           </p>
-          <p className="text-xs text-text-secondary">{localize('com_library_brief_documents_hint')}</p>
+          <p className="text-text-secondary text-xs">
+            {localize('com_library_brief_documents_hint')}
+          </p>
           <div className="flex max-h-64 flex-col gap-1 overflow-y-auto rounded-md border p-2">
             {documents.isLoading && (
-              <p role="status" className="flex items-center gap-2 text-sm text-text-secondary">
+              <p role="status" className="text-text-secondary flex items-center gap-2 text-sm">
                 <Spinner className="h-4 w-4" />
                 {localize('com_ui_loading')}
               </p>
@@ -157,7 +163,9 @@ export default function BriefView() {
               </label>
             ))}
             {docs.length === 0 && !documents.isLoading && (
-              <p className="text-sm text-text-secondary">{localize('com_library_brief_no_documents')}</p>
+              <p className="text-text-secondary text-sm">
+                {localize('com_library_brief_no_documents')}
+              </p>
             )}
           </div>
         </div>
@@ -168,17 +176,17 @@ export default function BriefView() {
           </Button>
         </div>
       </form>
-      <p className="text-xs text-text-secondary">{localize('com_library_brief_note')}</p>
+      <p className="text-text-secondary text-xs">{localize('com_library_brief_note')}</p>
       <section className="flex flex-col gap-2">
         <h2 className="text-base font-semibold">{localize('com_library_brief_list_title')}</h2>
         {briefs.isLoading && (
-          <p role="status" className="flex items-center gap-2 text-sm text-text-secondary">
+          <p role="status" className="text-text-secondary flex items-center gap-2 text-sm">
             <Spinner className="h-4 w-4" />
             {localize('com_ui_loading')}
           </p>
         )}
         {list.length === 0 && !briefs.isLoading && (
-          <p className="text-sm text-text-secondary">{localize('com_library_brief_empty')}</p>
+          <p className="text-text-secondary text-sm">{localize('com_library_brief_empty')}</p>
         )}
         {list.map((brief) => (
           <div key={brief.id} className="flex items-stretch gap-2 rounded-md border">
@@ -189,7 +197,7 @@ export default function BriefView() {
               className="min-w-0 flex-1 p-3 text-left"
             >
               <span className="block truncate text-sm font-medium">{brief.question}</span>
-              <span className="block text-xs text-text-secondary">
+              <span className="text-text-secondary block text-xs">
                 {new Date(brief.createdAt).toLocaleString()}
                 {brief.status === 'running' && (
                   <>
@@ -234,7 +242,7 @@ export default function BriefView() {
         <section className="flex flex-col gap-3">
           <h2 className="text-base font-semibold">{selected.question}</h2>
           {selected.status === 'failed' && (
-            <p role="alert" className="text-sm text-red-600">
+            <p role="alert" className="text-status-error-strong text-sm">
               {localize('com_library_brief_failed')} {selected.error ?? ''}
             </p>
           )}
@@ -272,7 +280,7 @@ export default function BriefView() {
                 )}
               </div>
               {showMarkdown ? (
-                <pre className="whitespace-pre-wrap break-words rounded-md border p-4 font-mono text-sm">
+                <pre className="rounded-md border p-4 font-mono text-sm break-words whitespace-pre-wrap">
                   {selected.markdown ?? ''}
                 </pre>
               ) : (
