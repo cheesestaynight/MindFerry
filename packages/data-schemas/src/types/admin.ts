@@ -57,6 +57,7 @@ export const AUDIT_CATEGORIES = [
   'auth',
   'approval',
   'library',
+  'sync',
 ] as const;
 export type AuditCategory = (typeof AUDIT_CATEGORIES)[number];
 
@@ -73,6 +74,9 @@ export const AUDIT_ACTIONS = [
   'permission.insights_removed',
   'library.document_deleted',
   'library.public_link_revoked',
+  'sync.started',
+  'sync.completed',
+  'sync.failed',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -84,6 +88,9 @@ export const AUDIT_ACTION_CATEGORY: Record<AuditAction, AuditCategory> = {
   'permission.insights_removed': 'permission',
   'library.document_deleted': 'library',
   'library.public_link_revoked': 'library',
+  'sync.started': 'sync',
+  'sync.completed': 'sync',
+  'sync.failed': 'sync',
 };
 
 /** Result of the audited operation. Kept first-class instead of being encoded

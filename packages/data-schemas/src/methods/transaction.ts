@@ -116,6 +116,11 @@ export function createTransactionMethods(
   renewBalanceReservation: (params: BalanceReservationRenewal) => Promise<void>;
   releaseBalanceReservation: (params: BalanceReservationRelease) => Promise<void>;
   createStructuredTransaction: (_txData: TxData) => Promise<TransactionResult | undefined>;
+  /**
+   * Sum of `tokenCredits` across all Balance docs (admin health totals).
+   * One aggregate, no per-user reads.
+   */
+  sumAllTokenCredits: () => Promise<number>;
 } {
   /** Calculate and set the tokenValue for a transaction */
   function calculateTokenValue(txn: InternalTxDoc) {
@@ -777,6 +782,19 @@ export function createTransactionMethods(
     }
   }
 
+  /**
+   * Sum of `tokenCredits` across all Balance docs, for the admin health
+   * totals. A missing/empty collection sums to 0.
+   */
+  async function sumAllTokenCredits(): Promise<number> {
+    const Balance = mongoose.models.Balance as Model<IBalance>;
+    const result = await Balance.aggregate([
+      { $group: { _id: null, total: { $sum: '$tokenCredits' } } },
+    ]);
+    const total = (result[0] as { total?: number } | undefined)?.total;
+    return typeof total === 'number' ? total : 0;
+  }
+
   return {
     updateBalance,
     bulkInsertTransactions,
@@ -790,6 +808,7 @@ export function createTransactionMethods(
     renewBalanceReservation,
     releaseBalanceReservation,
     createStructuredTransaction,
+    sumAllTokenCredits,
   };
 }
 

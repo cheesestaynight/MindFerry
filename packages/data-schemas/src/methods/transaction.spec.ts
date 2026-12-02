@@ -1848,3 +1848,24 @@ describe('Balance Reservations', () => {
     });
   });
 });
+
+describe('sumAllTokenCredits', () => {
+  test('sums tokenCredits across all Balance docs', async () => {
+    const { sumAllTokenCredits } = createTransactionMethods(mongoose, {
+      getMultiplier,
+      getCacheMultiplier,
+    });
+    await Balance.create({ user: new mongoose.Types.ObjectId(), tokenCredits: 1000 });
+    await Balance.create({ user: new mongoose.Types.ObjectId(), tokenCredits: 2500 });
+    await Balance.create({ user: new mongoose.Types.ObjectId(), tokenCredits: 0 });
+    expect(await sumAllTokenCredits()).toBe(3500);
+  });
+
+  test('returns 0 when no Balance docs exist', async () => {
+    const { sumAllTokenCredits } = createTransactionMethods(mongoose, {
+      getMultiplier,
+      getCacheMultiplier,
+    });
+    expect(await sumAllTokenCredits()).toBe(0);
+  });
+});

@@ -20,8 +20,9 @@ const mongoose = require('mongoose');
 // "Index build failed" errors.
 mongoose.set('autoIndex', false);
 const { getEntitlement } = require('@librechat/api');
-const { createModels } = require('@librechat/data-schemas');
+const { createMethods, createModels } = require('@librechat/data-schemas');
 const { SkyloomConnection, syncSkyloomForUser } = require('~/server/services/skyloom');
+const { finishCronSyncRun, tryClaimCronRun, writeSyncAuditBestEffort } = require('./sync-run');
 async function main() {
   const checkOnly = process.argv.includes('--check');
   const uri = process.env.MONGO_URI;
@@ -37,9 +38,27 @@ async function main() {
     '[skyloom-sync] connections: ' + connections.length + (checkOnly ? ' (check only)' : ''),
   );
   if (checkOnly) return;
+  // Mongo-atomic run lock (shared with the manual trigger): a stale `running`
+  // run is expired by the claim, a live one makes this run skip cleanly.
+  const methods = createMethods(mongoose);
+  const run = await tryClaimCronRun(methods, 'skyloom', console);
+  if (!run) return;
+  await writeSyncAuditBestEffort(
+    methods,
+    'skyloom',
+    'sync.started',
+    'success',
+    {
+      source: 'skyloom',
+      trigger: 'cron',
+      runId: run.id,
+    },
+    console,
+  );
   let synced = 0,
     skipped = 0,
-    failed = 0;
+    failed = 0,
+    docsSynced = 0;
   for (const connection of connections) {
     const user = await User.findById(connection.userId).lean();
     if (!user) {
@@ -56,6 +75,7 @@ async function main() {
     try {
       const result = await syncSkyloomForUser({ user, via: 'cron' });
       console.log('[skyloom-sync] user ' + user._id + ': ' + JSON.stringify(result));
+      docsSynced += (result.imported ?? 0) + (result.updated ?? 0);
       synced += 1;
     } catch (err) {
       console.error('[skyloom-sync] user ' + user._id + ' failed: ' + err.message);
@@ -63,6 +83,8 @@ async function main() {
     }
   }
   console.log('[skyloom-sync] done synced=' + synced + ' skipped=' + skipped + ' failed=' + failed);
+  // Best-effort bookkeeping: never fails the sync itself.
+  await finishCronSyncRun(methods, 'skyloom', run, { docsSynced, failedUsers: failed }, console);
 }
 main()
   .catch((err) => {

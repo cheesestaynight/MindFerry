@@ -13,7 +13,6 @@ import { createSkillSyncStatusModel } from './skillSyncStatus';
 import { createConversationTagModel } from './conversationTag';
 import { createCodeEnvironmentModel } from './codeEnvironment';
 import { createLibraryDocumentModel } from './libraryDocument';
-import { createLibraryBriefModel } from './libraryBrief';
 import { createLibraryProgressModel } from './libraryProgress';
 import { createLibraryResourceModel } from './libraryResource';
 import { createHubOAuthClientModel } from './hubOAuthClient';
@@ -22,6 +21,7 @@ import { createBridgeProposalModel } from './bridgeProposal';
 import { createAgentCategoryModel } from './agentCategory';
 import { createLibrarySourceModel } from './librarySource';
 import { createLibraryFolderModel } from './libraryFolder';
+import { createLibraryBriefModel } from './libraryBrief';
 import { createLibraryInboxModel } from './libraryInbox';
 import { createLibraryShareModel } from './libraryShare';
 import { createLibraryViewModel } from './libraryView';
@@ -33,6 +33,7 @@ import { createSystemGrantModel } from './systemGrant';
 import { createLibraryUnitModel } from './libraryUnit';
 import { createLibraryFeedModel } from './libraryFeed';
 import { createBridgeAuditModel } from './bridgeAudit';
+import { createStripeEventModel } from './stripeEvent';
 import { createBridgeRoleModel } from './bridgeRole';
 import { createPluginAuthModel } from './pluginAuth';
 import { createSharedLinkModel } from './sharedLink';
@@ -51,7 +52,7 @@ import { createHubNoteModel } from './hubNote';
 import { createSessionModel } from './session';
 import { createPasskeyModel } from './passkey';
 import { createBalanceModel } from './balance';
-import { createStripeEventModel } from './stripeEvent';
+import { createSyncRunModel } from './syncRun';
 import { createMessageModel } from './message';
 import { createActionModel } from './action';
 import { createBannerModel } from './banner';
@@ -80,6 +81,7 @@ export function createModels(mongoose: typeof import('mongoose')): {
   Passkey: ReturnType<typeof createPasskeyModel>;
   Balance: ReturnType<typeof createBalanceModel>;
   StripeEvent: ReturnType<typeof createStripeEventModel>;
+  SyncRun: ReturnType<typeof createSyncRunModel>;
   Conversation: ReturnType<typeof createConversationModel>;
   ChatProject: ReturnType<typeof createChatProjectModel>;
   CodeEnvironment: ReturnType<typeof createCodeEnvironmentModel>;
@@ -152,6 +154,7 @@ export function createModels(mongoose: typeof import('mongoose')): {
     Passkey: createPasskeyModel(mongoose),
     Balance: createBalanceModel(mongoose),
     StripeEvent: createStripeEventModel(mongoose),
+    SyncRun: createSyncRunModel(mongoose),
     Conversation: createConversationModel(mongoose),
     ChatProject: createChatProjectModel(mongoose),
     CodeEnvironment: createCodeEnvironmentModel(mongoose),
@@ -162,7 +165,7 @@ export function createModels(mongoose: typeof import('mongoose')): {
     HubNote: createHubNoteModel(mongoose),
     HubOAuthClient: createHubOAuthClientModel(mongoose),
     LibraryDocument: createLibraryDocumentModel(mongoose),
-  LibraryBrief: createLibraryBriefModel(mongoose),
+    LibraryBrief: createLibraryBriefModel(mongoose),
     LibraryHighlight: createLibraryHighlightModel(mongoose),
     LibraryProgress: createLibraryProgressModel(mongoose),
     LibraryUnit: createLibraryUnitModel(mongoose),
