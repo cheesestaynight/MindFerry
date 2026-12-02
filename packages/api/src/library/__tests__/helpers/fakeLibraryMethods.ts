@@ -400,6 +400,112 @@ const briefs = new Map<string, LibraryBriefRecord>();
       }
       return null;
     },
+    async listAdminLibraryDocuments(query) {
+      /** The fake tracks no User rows, so every document reads as owned;
+       * `orphan: true` matches nothing, `orphan: false` matches everything. */
+      const rows = [...documents.values()]
+        .filter((d) => (query.owner === undefined ? true : d.userId === query.owner))
+        .filter((d) => (query.kind === undefined ? true : d.kind === query.kind))
+        .filter((d) =>
+          query.source === undefined
+            ? true
+            : query.source === 'web'
+              ? d.source?.provider === undefined
+              : d.source?.provider === query.source,
+        )
+        .filter((d) => (query.orphan === undefined ? true : query.orphan === false))
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+      const total = rows.length;
+      const page = rows.slice(query.offset ?? 0, (query.offset ?? 0) + query.limit);
+      return {
+        documents: page.map((d) => {
+          const { userId, ...rest } = d;
+          return { ...rest, ownerId: userId, ownerEmail: null, ownerName: null, orphaned: false };
+        }),
+        total,
+      };
+    },
+    async getAdminLibraryDocument(id) {
+      const doc = documents.get(id);
+      if (!doc) return null;
+      const { userId, ...rest } = doc;
+      return { ...rest, ownerId: userId, ownerEmail: null, ownerName: null, orphaned: false };
+    },
+    async deleteAdminLibraryDocument(id) {
+      const doc = documents.get(id);
+      if (!doc) return null;
+      documents.delete(id);
+      for (const [key, h] of [...highlights.entries()]) {
+        if (h.documentId === id) highlights.delete(key);
+      }
+      for (const key of [...progress.keys()]) {
+        if (key.endsWith(`:${id}`)) progress.delete(key);
+      }
+      for (const key of [...units.keys()]) {
+        if (key.startsWith(`${id}:`)) units.delete(key);
+      }
+      for (const key of [...resources.keys()]) {
+        if (key.startsWith(`${id}:`)) resources.delete(key);
+      }
+      for (const key of [...sources.keys()]) {
+        if (key.startsWith(`${id}:`)) sources.delete(key);
+      }
+      for (const key of [...shares.keys()]) {
+        if (key.endsWith(`:${id}`)) shares.delete(key);
+      }
+      for (const key of [...sessions.keys()]) {
+        if (sessions.get(key)?.documentId === id) sessions.delete(key);
+      }
+      return { ownerId: doc.userId, title: doc.title };
+    },
+    async listAdminLibraryBriefs(query) {
+      const rows = [...briefs.values()]
+        .filter((b) => (query.owner === undefined ? true : b.userId === query.owner))
+        .filter((b) =>
+          query.date === undefined
+            ? true
+            : b.createdAt.toISOString().slice(0, 10) === query.date,
+        )
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+      const total = rows.length;
+      const page = rows.slice(query.offset ?? 0, (query.offset ?? 0) + query.limit);
+      return {
+        briefs: page.map((b) => {
+          const { markdown: _markdown, html: _html, ...rest } = b;
+          return { ...rest, ownerEmail: null, ownerName: null };
+        }),
+        total,
+      };
+    },
+    async getAdminLibraryBrief(id) {
+      const record = briefs.get(id);
+      return record ? { ...record, ownerEmail: null, ownerName: null } : null;
+    },
+    async listAdminLibraryShares(query) {
+      const rows = [...shares.entries()]
+        .map(([key, share]) => ({
+          id: key,
+          documentId: share.documentId,
+          documentTitle: documents.get(share.documentId)?.title ?? null,
+          ownerId: key.slice(0, key.indexOf(':')),
+          ownerEmail: null,
+          token: share.token,
+          createdAt: share.createdAt,
+        }))
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+      const total = rows.length;
+      return { links: rows.slice(query.offset ?? 0, (query.offset ?? 0) + query.limit), total };
+    },
+    async deleteAdminLibraryShare(id) {
+      const share = shares.get(id);
+      if (!share) return null;
+      shares.delete(id);
+      return {
+        ownerId: id.slice(0, id.indexOf(':')),
+        documentId: share.documentId,
+        documentTitle: documents.get(share.documentId)?.title ?? null,
+      };
+    },
     async listLibraryReviewHighlights(userId, since, limit) {
       const seen = (h: LibraryHighlightRecord & { userId: string }) =>
         (reviews.get(h.id)?.reviewedAt ?? new Date(0)).getTime();
