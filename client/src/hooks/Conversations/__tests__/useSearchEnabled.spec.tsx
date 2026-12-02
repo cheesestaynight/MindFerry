@@ -81,9 +81,7 @@ describe('useSearchEnabled', () => {
       await act(async () => {
         jest.advanceTimersByTime(5000);
       });
-      await waitFor(() =>
-        expect(mockGetSearchEnabled).toHaveBeenCalledTimes(2 + attempt),
-      );
+      await waitFor(() => expect(mockGetSearchEnabled).toHaveBeenCalledTimes(2 + attempt));
     }
     await waitFor(() => expect(result.current.search.enabled).toBe(false));
     await act(async () => {
