@@ -9,11 +9,13 @@ import libraryProgressSchema from '~/schema/libraryProgress';
 import libraryResourceSchema from '~/schema/libraryResource';
 import librarySessionSchema from '~/schema/librarySession';
 import libraryFolderSchema from '~/schema/libraryFolder';
+import libraryBriefSchema from '~/schema/libraryBrief';
 import libraryInboxSchema from '~/schema/libraryInbox';
 import libraryShareSchema from '~/schema/libraryShare';
 import libraryViewSchema from '~/schema/libraryView';
 import libraryUnitSchema from '~/schema/libraryUnit';
 import libraryFeedSchema from '~/schema/libraryFeed';
+import userSchema from '~/schema/user';
 
 let mongoServer: MongoMemoryServer;
 let methods: LibraryMethods;
@@ -77,6 +79,12 @@ beforeAll(async () => {
   }
   if (!mongoose.models.LibraryFeed) {
     mongoose.model('LibraryFeed', libraryFeedSchema);
+  }
+  if (!mongoose.models.LibraryBrief) {
+    mongoose.model('LibraryBrief', libraryBriefSchema);
+  }
+  if (!mongoose.models.User) {
+    mongoose.model('User', userSchema);
   }
   if (!mongoose.models.LibraryInbox) {
     mongoose.model('LibraryInbox', libraryInboxSchema);
@@ -1909,5 +1917,207 @@ describe('books tracked by hand', () => {
     expect(
       await methods.upsertLibraryShare(userA, book.id, { includeHighlights: false }),
     ).toBeNull();
+  });
+});
+
+describe('admin reads and deletes', () => {
+  const userC = new mongoose.Types.ObjectId().toString();
+
+  async function makeUser(id: string, email: string, name: string) {
+    await mongoose.models.User.create({ _id: new mongoose.Types.ObjectId(id), name, email });
+  }
+
+  it('lists every document with its owner, newest first', async () => {
+    await makeUser(userA, 'alice@example.com', 'Alice');
+    const first = await methods.saveLibraryDocument(userA, doc({ urlKey: 'a' }));
+    const second = await methods.saveLibraryDocument(userA, doc({ urlKey: 'b' }));
+    const page = await methods.listAdminLibraryDocuments({ limit: 50 });
+    expect(page.total).toBe(2);
+    expect(page.documents.map((d) => d.id)).toEqual([second.document.id, first.document.id]);
+    expect(page.documents[0]).toMatchObject({
+      ownerId: userA,
+      ownerEmail: 'alice@example.com',
+      ownerName: 'Alice',
+      orphaned: false,
+    });
+    expect(page.documents[0]).not.toHaveProperty('contentHtml');
+    expect(page.documents[0]).not.toHaveProperty('text');
+  });
+
+  it('marks documents whose owner is gone as orphaned and filters on it', async () => {
+    await makeUser(userA, 'alice@example.com', 'Alice');
+    await methods.saveLibraryDocument(userA, doc({ urlKey: 'owned' }));
+    await methods.saveLibraryDocument(userC, doc({ urlKey: 'orphan' }));
+    const orphans = await methods.listAdminLibraryDocuments({ orphan: true, limit: 50 });
+    expect(orphans.total).toBe(1);
+    expect(orphans.documents[0]).toMatchObject({
+      ownerId: userC,
+      ownerEmail: null,
+      ownerName: null,
+      orphaned: true,
+    });
+    const owned = await methods.listAdminLibraryDocuments({ orphan: false, limit: 50 });
+    expect(owned.total).toBe(1);
+    expect(owned.documents[0].ownerId).toBe(userA);
+  });
+
+  it('filters documents by owner, kind and source', async () => {
+    await methods.saveLibraryDocument(userA, doc({ urlKey: 'a' }));
+    await methods.saveLibraryDocument(userA, doc({ urlKey: 'b', kind: 'pdf' }));
+    await methods.saveLibraryDocument(userB, doc({ urlKey: 'c' }));
+    await methods.saveLibraryDocument(userB, doc({
+      urlKey: 'd',
+      source: { provider: 'raindrop', externalId: 'r1' },
+    }));
+    expect((await methods.listAdminLibraryDocuments({ owner: userB, limit: 50 })).total).toBe(2);
+    expect(
+      (await methods.listAdminLibraryDocuments({ kind: 'pdf', limit: 50 })).documents.map(
+        (d) => d.urlKey,
+      ),
+    ).toEqual(['b']);
+    expect(
+      (await methods.listAdminLibraryDocuments({ source: 'raindrop', limit: 50 })).documents.map(
+        (d) => d.urlKey,
+      ),
+    ).toEqual(['d']);
+    expect(
+      (await methods.listAdminLibraryDocuments({ source: 'web', limit: 50 })).total,
+    ).toBe(3);
+    expect(
+      (await methods.listAdminLibraryDocuments({ owner: 'not-an-id', limit: 50 })).total,
+    ).toBe(0);
+  });
+
+  it('pages documents with limit and offset', async () => {
+    for (const key of ['a', 'b', 'c']) {
+      await methods.saveLibraryDocument(userA, doc({ urlKey: key }));
+    }
+    const first = await methods.listAdminLibraryDocuments({ limit: 2, offset: 0 });
+    expect(first.total).toBe(3);
+    expect(first.documents).toHaveLength(2);
+    const second = await methods.listAdminLibraryDocuments({ limit: 2, offset: 2 });
+    expect(second.documents).toHaveLength(1);
+    expect(second.documents[0].id).not.toBe(first.documents[0].id);
+  });
+
+  it('reads one document with its body, and null when missing', async () => {
+    const saved = await methods.saveLibraryDocument(userA, doc());
+    const read = await methods.getAdminLibraryDocument(saved.document.id);
+    expect(read).toMatchObject({
+      contentHtml: '<p>Memory decays on a curve.</p>',
+      text: 'Memory decays on a curve.',
+      ownerId: userA,
+      orphaned: true,
+    });
+    expect(await methods.getAdminLibraryDocument(new mongoose.Types.ObjectId().toString())).toBeNull();
+    expect(await methods.getAdminLibraryDocument('nope')).toBeNull();
+  });
+
+  it('deletes a document with its highlights, progress and share', async () => {
+    await methods.saveLibraryDocument(userA, doc());
+    const saved = await methods.saveLibraryDocument(userA, doc({ urlKey: 'gone' }));
+    const id = saved.document.id;
+    await methods.createLibraryHighlight(userA, highlight(id));
+    await methods.setLibraryProgress(userA, id, 10, HASH);
+    await methods.upsertLibraryShare(userA, id, { includeHighlights: false });
+    const info = await methods.deleteAdminLibraryDocument(id);
+    expect(info).toEqual({ ownerId: userA, title: 'Spaced repetition for engineers' });
+    expect(await methods.getLibraryDocument(userA, id)).toBeNull();
+    expect(await methods.listLibraryHighlights(userA, id)).toHaveLength(0);
+    expect(await methods.getLibraryProgress(userA, id)).toBeNull();
+    expect(await methods.getLibraryShare(userA, id)).toBeNull();
+    expect(await methods.deleteAdminLibraryDocument(id)).toBeNull();
+  });
+
+  it('lists briefs without markdown or html, and filters by owner and UTC day', async () => {
+    await makeUser(userA, 'alice@example.com', 'Alice');
+    const brief = await methods.createLibraryBrief({
+      userId: userA,
+      question: 'What does this say about memory?',
+      language: 'en',
+      documentIds: [],
+    });
+    await methods.updateLibraryBrief(userA, brief.id, {
+      status: 'ready',
+      markdown: '# Brief',
+      html: '<h1>Brief</h1>',
+      wordCount: 120,
+    });
+    await methods.createLibraryBrief({
+      userId: userB,
+      question: 'Another question',
+      language: 'en',
+      documentIds: [],
+    });
+    const today = new Date().toISOString().slice(0, 10);
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const page = await methods.listAdminLibraryBriefs({ limit: 50 });
+    expect(page.total).toBe(2);
+    for (const brief of page.briefs) {
+      expect(brief).not.toHaveProperty('markdown');
+      expect(brief).not.toHaveProperty('html');
+    }
+    const aliceBrief = page.briefs.find((b) => b.userId === userA);
+    expect(aliceBrief).toMatchObject({ ownerEmail: 'alice@example.com', status: 'ready' });
+    expect(
+      (await methods.listAdminLibraryBriefs({ owner: userB, limit: 50 })).briefs.map(
+        (b) => b.question,
+      ),
+    ).toEqual(['Another question']);
+    expect((await methods.listAdminLibraryBriefs({ date: today, limit: 50 })).total).toBe(2);
+    expect((await methods.listAdminLibraryBriefs({ date: yesterday, limit: 50 })).total).toBe(0);
+  });
+
+  it('reads one brief with its rendered body, and null when missing', async () => {
+    const brief = await methods.createLibraryBrief({
+      userId: userA,
+      question: 'What does this say about memory?',
+      language: 'en',
+      documentIds: [],
+    });
+    await methods.updateLibraryBrief(userA, brief.id, {
+      status: 'ready',
+      markdown: '# Brief',
+      html: '<h1>Brief</h1>',
+    });
+    const read = await methods.getAdminLibraryBrief(brief.id);
+    expect(read).toMatchObject({
+      markdown: '# Brief',
+      html: '<h1>Brief</h1>',
+      ownerEmail: null,
+    });
+    expect(read?.userId).toBe(userA);
+    expect(await methods.getAdminLibraryBrief(new mongoose.Types.ObjectId().toString())).toBeNull();
+  });
+
+  it('lists public links with document title and owner email', async () => {
+    await makeUser(userA, 'alice@example.com', 'Alice');
+    const saved = await methods.saveLibraryDocument(userA, doc());
+    const share = await methods.upsertLibraryShare(userA, saved.document.id, {
+      includeHighlights: false,
+    });
+    const page = await methods.listAdminLibraryShares({ limit: 50 });
+    expect(page.total).toBe(1);
+    expect(page.links[0]).toMatchObject({
+      documentId: saved.document.id,
+      documentTitle: 'Spaced repetition for engineers',
+      ownerId: userA,
+      ownerEmail: 'alice@example.com',
+      token: share?.token,
+    });
+  });
+
+  it('revokes a public link by id and reports its owner and document', async () => {
+    const saved = await methods.saveLibraryDocument(userA, doc());
+    await methods.upsertLibraryShare(userA, saved.document.id, { includeHighlights: false });
+    const page = await methods.listAdminLibraryShares({ limit: 50 });
+    const info = await methods.deleteAdminLibraryShare(page.links[0].id);
+    expect(info).toEqual({
+      ownerId: userA,
+      documentId: saved.document.id,
+      documentTitle: 'Spaced repetition for engineers',
+    });
+    expect(await methods.findLibraryShareByToken(page.links[0].token)).toBeNull();
+    expect(await methods.deleteAdminLibraryShare(page.links[0].id)).toBeNull();
   });
 });

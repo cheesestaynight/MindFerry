@@ -1,6 +1,20 @@
 import { Types } from 'mongoose';
 import { createHash, randomBytes } from 'crypto';
+import type { Model } from 'mongoose';
 import type {
+  AdminLibraryBrief,
+  AdminLibraryBriefDetail,
+  AdminLibraryBriefListPage,
+  AdminLibraryBriefListQuery,
+  AdminLibraryDocument,
+  AdminLibraryDocumentDeleteInfo,
+  AdminLibraryDocumentDetail,
+  AdminLibraryDocumentListPage,
+  AdminLibraryDocumentListQuery,
+  AdminLibraryShareDeleteInfo,
+  AdminLibraryShareListPage,
+  AdminLibraryShareRow,
+  IUser,
   LibraryAnchorRecord,
   LibraryBookInput,
   LibraryBriefInput,
@@ -292,6 +306,34 @@ export interface LibraryMethods {
   deleteLibraryShare: (userId: string, documentId: string) => Promise<boolean>;
   /** What a public token points at, or `null` when no link has that token (any more). */
   findLibraryShareByToken: (token: string) => Promise<LibraryShareTarget | null>;
+  /** Admin-only reads: every library document with its owner, newest first. */
+  listAdminLibraryDocuments: (
+    query: AdminLibraryDocumentListQuery,
+  ) => Promise<AdminLibraryDocumentListPage>;
+  /** Admin-only read: one document with its body and its owner. `null` when there is none. */
+  getAdminLibraryDocument: (id: string) => Promise<AdminLibraryDocumentDetail | null>;
+  /**
+   * Admin-only delete: the document plus its highlights, progress, units,
+   * resources, sources, shares and sessions — the same cascade as
+   * `deleteLibraryDocument`, without scoping to an owner. `null` when there is none.
+   */
+  deleteAdminLibraryDocument: (id: string) => Promise<AdminLibraryDocumentDeleteInfo | null>;
+  /** Admin-only reads: briefs with their owners, newest first. The list never carries `markdown`/`html`. */
+  listAdminLibraryBriefs: (
+    query: AdminLibraryBriefListQuery,
+  ) => Promise<AdminLibraryBriefListPage>;
+  /** Admin-only read: one brief with its rendered body and its owner. `null` when there is none. */
+  getAdminLibraryBrief: (id: string) => Promise<AdminLibraryBriefDetail | null>;
+  /** Admin-only reads: every public link with its document title and owner, newest first. */
+  listAdminLibraryShares: (query: {
+    limit: number;
+    offset?: number;
+  }) => Promise<AdminLibraryShareListPage>;
+  /**
+   * Admin-only revoke: withdraws a public link by deleting its row — the same
+   * mechanism as `deleteLibraryShare`. `null` when there is none.
+   */
+  deleteAdminLibraryShare: (id: string) => Promise<AdminLibraryShareDeleteInfo | null>;
   /**
    * Adds books read somewhere else, skipping any whose `externalId` is already there. Nothing the person
    * has since changed on a book already there is touched.
@@ -2318,6 +2360,293 @@ async function searchLibraryDocuments(
     };
   }
 
+  /**
+   * Admin-only owner lookup: one User read for the given ids. The map holds
+   * only users that still exist, so a missing key means the owner is gone.
+   */
+  type LibraryOwnerMap = Map<string, { email: string | null; name: string | null }>;
+
+  async function findLibraryOwners(userIds: string[]): Promise<LibraryOwnerMap> {
+    const owners: LibraryOwnerMap = new Map();
+    const unique = [...new Set(userIds)].filter((id) => Types.ObjectId.isValid(id));
+    if (unique.length === 0) {
+      return owners;
+    }
+    const User = mongoose.models.User as Model<IUser>;
+    const docs = (await User.find(
+      { _id: { $in: unique.map(toObjectId) } },
+      'name username email',
+    ).lean()) as unknown as Array<Pick<IUser, '_id' | 'name' | 'username' | 'email'>>;
+    for (const user of docs) {
+      owners.set(String(user._id), {
+        email: user.email ?? null,
+        name: user.name || user.username || null,
+      });
+    }
+    return owners;
+  }
+
+  /** Admin-only orphan check: every user id that still exists. */
+  async function listLibraryOwnerIds(): Promise<Set<string>> {
+    const User = mongoose.models.User as Model<IUser>;
+    const docs = (await User.find({}, '_id').lean()) as unknown as Array<Pick<IUser, '_id'>>;
+    return new Set(docs.map((user) => String(user._id)));
+  }
+
+  function toAdminDocument(doc: ILibraryDocument, owners: LibraryOwnerMap): AdminLibraryDocument {
+    const ownerId = String(doc.userId);
+    const owner = owners.get(ownerId);
+    return {
+      ...toSummary(doc),
+      ownerId,
+      ownerEmail: owner?.email ?? null,
+      ownerName: owner?.name ?? null,
+      orphaned: !owners.has(ownerId),
+    };
+  }
+
+  function toAdminDocumentDetail(
+    doc: ILibraryDocument,
+    owners: LibraryOwnerMap,
+  ): AdminLibraryDocumentDetail {
+    return { ...toAdminDocument(doc, owners), contentHtml: doc.contentHtml, text: doc.text };
+  }
+
+  function toAdminBrief(doc: ILibraryBrief, owners: LibraryOwnerMap): AdminLibraryBrief {
+    const owner = owners.get(String(doc.userId));
+    return {
+      id: String(doc._id),
+      userId: String(doc.userId),
+      question: doc.question,
+      language: doc.language,
+      documentIds: (doc.documentIds ?? []).map((id) => String(id)),
+      status: doc.status,
+      wordCount: doc.wordCount ?? 0,
+      sourcesUsed: doc.sourcesUsed ?? 0,
+      costUsd: doc.costUsd ?? 0,
+      inputTokens: doc.inputTokens ?? 0,
+      outputTokens: doc.outputTokens ?? 0,
+      error: doc.error ?? null,
+      createdAt: doc.createdAt,
+      updatedAt: doc.updatedAt,
+      ownerEmail: owner?.email ?? null,
+      ownerName: owner?.name ?? null,
+    };
+  }
+
+  function toAdminBriefDetail(
+    doc: ILibraryBrief,
+    owners: LibraryOwnerMap,
+  ): AdminLibraryBriefDetail {
+    return {
+      ...toAdminBrief(doc, owners),
+      markdown: doc.markdown ?? null,
+      html: doc.html ?? null,
+    };
+  }
+
+  async function listAdminLibraryDocuments(
+    query: AdminLibraryDocumentListQuery,
+  ): Promise<AdminLibraryDocumentListPage> {
+    const LibraryDocument = mongoose.models.LibraryDocument;
+    const filter: Record<string, unknown> = {};
+    if (query.owner) {
+      if (!Types.ObjectId.isValid(query.owner)) {
+        return { documents: [], total: 0 };
+      }
+      filter.userId = toObjectId(query.owner);
+    }
+    if (query.kind) {
+      filter.kind = query.kind;
+    }
+    if (query.source === 'web') {
+      filter['source.provider'] = { $exists: false };
+    } else if (query.source) {
+      filter['source.provider'] = query.source;
+    }
+    const sort: Record<string, 1 | -1> = { createdAt: -1, _id: -1 };
+    const limit = query.limit;
+    const offset = query.offset ?? 0;
+    if (query.orphan === undefined) {
+      const [docs, total] = await Promise.all([
+        LibraryDocument.find(filter, SUMMARY_PROJECTION)
+          .sort(sort)
+          .skip(offset)
+          .limit(limit)
+          .lean(),
+        LibraryDocument.countDocuments(filter),
+      ]);
+      const typed = docs as unknown as ILibraryDocument[];
+      const owners = await findLibraryOwners(typed.map((d) => String(d.userId)));
+      return { documents: typed.map((d) => toAdminDocument(d, owners)), total };
+    }
+    /**
+     * Orphanhood is a join against the User collection, so it cannot be
+     * expressed in the document filter: read the filtered set, keep the side
+     * asked for, then page. Bounded by the filtered set, as the deployment's
+     * orphan-balance list does with the same two-collection read.
+     */
+    const knownOwners = await listLibraryOwnerIds();
+    const docs = (await LibraryDocument.find(filter, SUMMARY_PROJECTION)
+      .sort(sort)
+      .lean()) as unknown as ILibraryDocument[];
+    const kept = docs.filter((d) =>
+      query.orphan ? !knownOwners.has(String(d.userId)) : knownOwners.has(String(d.userId)),
+    );
+    const page = kept.slice(offset, offset + limit);
+    const owners = await findLibraryOwners(page.map((d) => String(d.userId)));
+    return { documents: page.map((d) => toAdminDocument(d, owners)), total: kept.length };
+  }
+
+  async function getAdminLibraryDocument(id: string): Promise<AdminLibraryDocumentDetail | null> {
+    if (!Types.ObjectId.isValid(id)) {
+      return null;
+    }
+    const doc = (await mongoose.models.LibraryDocument.findOne({
+      _id: toObjectId(id),
+    }).lean()) as unknown as ILibraryDocument | null;
+    if (!doc) {
+      return null;
+    }
+    const owners = await findLibraryOwners([String(doc.userId)]);
+    return toAdminDocumentDetail(doc, owners);
+  }
+
+  async function deleteAdminLibraryDocument(
+    id: string,
+  ): Promise<AdminLibraryDocumentDeleteInfo | null> {
+    if (!Types.ObjectId.isValid(id)) {
+      return null;
+    }
+    const doc = (await mongoose.models.LibraryDocument.findOne(
+      { _id: toObjectId(id) },
+      { userId: 1, title: 1 },
+    ).lean()) as unknown as Pick<ILibraryDocument, 'userId' | 'title'> | null;
+    if (!doc) {
+      return null;
+    }
+    const owner = toObjectId(String(doc.userId));
+    const documentId = toObjectId(id);
+    await mongoose.models.LibraryDocument.deleteOne({ _id: documentId });
+    /** Same cascade as `deleteLibraryDocument`: highlights, progress, units,
+     * resources, sources, shares and sessions of this document go with it. */
+    await Promise.all([
+      mongoose.models.LibraryHighlight.deleteMany({ userId: owner, documentId }),
+      mongoose.models.LibraryProgress.deleteMany({ userId: owner, documentId }),
+      mongoose.models.LibraryUnit.deleteMany({ userId: owner, documentId }),
+      mongoose.models.LibraryResource.deleteMany({ userId: owner, documentId }),
+      mongoose.models.LibrarySource.deleteMany({ userId: owner, documentId }),
+      mongoose.models.LibraryShare.deleteMany({ userId: owner, documentId }),
+      mongoose.models.LibrarySession.deleteMany({ userId: owner, documentId }),
+    ]);
+    return { ownerId: String(doc.userId), title: doc.title };
+  }
+
+  async function listAdminLibraryBriefs(
+    query: AdminLibraryBriefListQuery,
+  ): Promise<AdminLibraryBriefListPage> {
+    const filter: Record<string, unknown> = {};
+    if (query.owner) {
+      if (!Types.ObjectId.isValid(query.owner)) {
+        return { briefs: [], total: 0 };
+      }
+      filter.userId = toObjectId(query.owner);
+    }
+    if (query.date) {
+      /** `date` is a UTC calendar day: the half-open day window in UTC. */
+      const start = new Date(`${query.date}T00:00:00.000Z`);
+      filter.createdAt = { $gte: start, $lt: new Date(start.getTime() + DAY_MS) };
+    }
+    const [docs, total] = await Promise.all([
+      mongoose.models.LibraryBrief.find(filter, { markdown: 0, html: 0 })
+        .sort({ createdAt: -1, _id: -1 })
+        .skip(query.offset ?? 0)
+        .limit(query.limit)
+        .lean(),
+      mongoose.models.LibraryBrief.countDocuments(filter),
+    ]);
+    const typed = docs as unknown as ILibraryBrief[];
+    const owners = await findLibraryOwners(typed.map((d) => String(d.userId)));
+    return { briefs: typed.map((d) => toAdminBrief(d, owners)), total };
+  }
+
+  async function getAdminLibraryBrief(id: string): Promise<AdminLibraryBriefDetail | null> {
+    if (!Types.ObjectId.isValid(id)) {
+      return null;
+    }
+    const doc = (await mongoose.models.LibraryBrief.findOne({
+      _id: toObjectId(id),
+    }).lean()) as unknown as ILibraryBrief | null;
+    if (!doc) {
+      return null;
+    }
+    const owners = await findLibraryOwners([String(doc.userId)]);
+    return toAdminBriefDetail(doc, owners);
+  }
+
+  async function listAdminLibraryShares(query: {
+    limit: number;
+    offset?: number;
+  }): Promise<AdminLibraryShareListPage> {
+    const [shares, total] = await Promise.all([
+      mongoose.models.LibraryShare.find({})
+        .sort({ createdAt: -1, _id: -1 })
+        .skip(query.offset ?? 0)
+        .limit(query.limit)
+        .lean(),
+      mongoose.models.LibraryShare.countDocuments({}),
+    ]);
+    const typed = shares as unknown as ILibraryShare[];
+    const docIds = [...new Set(typed.map((s) => String(s.documentId)))].filter((id) =>
+      Types.ObjectId.isValid(id),
+    );
+    const titles = new Map<string, string>();
+    if (docIds.length > 0) {
+      const docs = (await mongoose.models.LibraryDocument.find(
+        { _id: { $in: docIds.map(toObjectId) } },
+        'title',
+      ).lean()) as unknown as Array<Pick<ILibraryDocument, '_id' | 'title'>>;
+      for (const d of docs) {
+        titles.set(String(d._id), d.title);
+      }
+    }
+    const owners = await findLibraryOwners(typed.map((s) => String(s.userId)));
+    const links: AdminLibraryShareRow[] = typed.map((s) => ({
+      id: String(s._id),
+      documentId: String(s.documentId),
+      documentTitle: titles.get(String(s.documentId)) ?? null,
+      ownerId: String(s.userId),
+      ownerEmail: owners.get(String(s.userId))?.email ?? null,
+      token: s.token,
+      createdAt: s.createdAt,
+    }));
+    return { links, total };
+  }
+
+  async function deleteAdminLibraryShare(id: string): Promise<AdminLibraryShareDeleteInfo | null> {
+    if (!Types.ObjectId.isValid(id)) {
+      return null;
+    }
+    const share = (await mongoose.models.LibraryShare.findOne({
+      _id: toObjectId(id),
+    }).lean()) as unknown as ILibraryShare | null;
+    if (!share) {
+      return null;
+    }
+    const doc = (await mongoose.models.LibraryDocument.findOne(
+      { _id: share.documentId },
+      'title',
+    ).lean()) as unknown as Pick<ILibraryDocument, 'title'> | null;
+    /** Withdrawing a public link is deleting its row — the same mechanism as
+     * `deleteLibraryShare`, looked up by share id instead of (owner, document). */
+    await mongoose.models.LibraryShare.deleteOne({ _id: toObjectId(id) });
+    return {
+      ownerId: String(share.userId),
+      documentId: String(share.documentId),
+      documentTitle: doc?.title ?? null,
+    };
+  }
+
   return {
     saveLibraryDocument,
     saveLibraryBook,
@@ -2373,6 +2702,13 @@ async function searchLibraryDocuments(
     upsertLibraryShare,
     deleteLibraryShare,
     findLibraryShareByToken,
+    listAdminLibraryDocuments,
+    getAdminLibraryDocument,
+    deleteAdminLibraryDocument,
+    listAdminLibraryBriefs,
+    getAdminLibraryBrief,
+    listAdminLibraryShares,
+    deleteAdminLibraryShare,
     importLibraryManualBooks,
     createLibraryManualBook,
     saveLibrarySession,
