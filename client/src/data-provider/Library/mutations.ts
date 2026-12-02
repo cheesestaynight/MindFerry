@@ -239,6 +239,21 @@ export const useCreateLibraryBriefMutation = (
   });
 };
 
+/** Deletes the person's own brief; a brief is their record, not a document. */
+export const useDeleteLibraryBriefMutation = (
+  options?: t.MutationOptions<void, string>,
+): UseMutationResult<void, unknown, string, unknown> => {
+  const queryClient = useQueryClient();
+  return useMutation((id: string) => dataService.deleteLibraryBrief(id), {
+    ...options,
+    onSuccess: (data, id, context) => {
+      queryClient.invalidateQueries([QueryKeys.libraryBriefs]);
+      queryClient.removeQueries([QueryKeys.libraryBrief, id]);
+      options?.onSuccess?.(data, id, context);
+    },
+  });
+};
+
 /** Opens a new chat that starts from a pick of the whole library. */
 export const useStartLibraryAskMutation = (
   options?: t.MutationOptions<t.TLibraryChatResponse, t.TLibraryAskRequest>,
