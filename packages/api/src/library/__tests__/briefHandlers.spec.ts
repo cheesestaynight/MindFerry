@@ -1,10 +1,10 @@
-import { createLibraryService } from '../service';
-import { createLibraryHandlers } from '../routes';
-import { createFakeLibraryMethods } from './helpers/fakeLibraryMethods';
-import { LibraryModelError } from '../llm';
-import type { LibraryTextGenerator } from '../llm';
 import type { Response } from 'express';
 import type { ServerRequest } from '../../types/http';
+import type { LibraryTextGenerator } from '../llm';
+import { createFakeLibraryMethods } from './helpers/fakeLibraryMethods';
+import { createLibraryService } from '../service';
+import { createLibraryHandlers } from '../routes';
+import { LibraryModelError } from '../llm';
 
 const user = 'u1';
 
@@ -48,7 +48,13 @@ function stubGenerator() {
     [];
   const generateText = (async (
     _req: unknown,
-    request: { endpoint: string; model: string; prompt: string; feature?: string; maxTokens?: number },
+    request: {
+      endpoint: string;
+      model: string;
+      prompt: string;
+      feature?: string;
+      maxTokens?: number;
+    },
   ) => {
     calls.push({
       endpoint: request.endpoint,
@@ -130,7 +136,9 @@ const req = (body: unknown, brief: { enabled: boolean } = { enabled: true }) =>
 const reqFor = (id: string) =>
   ({
     user: { id: user },
-    config: { contextHub: { enabled: false, library: { enabled: true, brief: { enabled: true } } } },
+    config: {
+      contextHub: { enabled: false, library: { enabled: true, brief: { enabled: true } } },
+    },
     body: {},
     query: {},
     params: { id },
@@ -163,7 +171,10 @@ describe('brief handlers', () => {
     const { generateText } = stubGenerator();
     const { handlers } = await setup(generateText);
     const out = reply();
-    await handlers.brief(req({ documentIds: ['missing'], question: 'What about sleep?' }), out.response);
+    await handlers.brief(
+      req({ documentIds: ['missing'], question: 'What about sleep?' }),
+      out.response,
+    );
     expect(out.out.status).toBe(404);
   });
 
@@ -176,10 +187,19 @@ describe('brief handlers', () => {
       out.response,
     );
     expect(out.out.status).toBe(200);
-    const brief = (out.out.body as { brief: {
-      id: string; status: string; markdown: string | null; html: string | null;
-      sourcesUsed: number; wordCount: number; costUsd: number;
-    } }).brief;
+    const brief = (
+      out.out.body as {
+        brief: {
+          id: string;
+          status: string;
+          markdown: string | null;
+          html: string | null;
+          sourcesUsed: number;
+          wordCount: number;
+          costUsd: number;
+        };
+      }
+    ).brief;
     expect(brief.status).toBe('ready');
     expect(brief.markdown).toContain('## Findings');
     expect(brief.markdown).toContain('Sleep researchers agree');
@@ -215,7 +235,10 @@ describe('brief handlers', () => {
     const { generateText } = stubGenerator();
     const { handlers, id } = await setup(generateText);
     const created = reply();
-    await handlers.brief(req({ documentIds: [id], question: 'What about sleep?' }), created.response);
+    await handlers.brief(
+      req({ documentIds: [id], question: 'What about sleep?' }),
+      created.response,
+    );
     expect(created.out.status).toBe(200);
     const briefId = (created.out.body as { brief: { id: string } }).brief.id;
     const found = reply();
@@ -227,11 +250,14 @@ describe('brief handlers', () => {
     expect(missing.out.status).toBe(404);
   });
 
-  it('deletes the asker\'s own brief, and 404s for a missing or foreign one', async () => {
+  it("deletes the asker's own brief, and 404s for a missing or foreign one", async () => {
     const { generateText } = stubGenerator();
     const { handlers, id } = await setup(generateText);
     const created = reply();
-    await handlers.brief(req({ documentIds: [id], question: 'What about sleep?' }), created.response);
+    await handlers.brief(
+      req({ documentIds: [id], question: 'What about sleep?' }),
+      created.response,
+    );
     expect(created.out.status).toBe(200);
     const briefId = (created.out.body as { brief: { id: string } }).brief.id;
 
