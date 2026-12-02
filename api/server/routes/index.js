@@ -14,6 +14,8 @@ const adminUsers = require('./admin/users');
 const adminLibrary = require('./admin/library');
 const adminAuditLog = require('./admin/audit');
 const adminBilling = require('./admin/billing');
+const adminSync = require('./admin/sync');
+const adminHealth = require('./admin/health');
 const endpoints = require('./endpoints');
 const staticRoute = require('./static');
 const messages = require('./messages');
@@ -81,6 +83,8 @@ module.exports = {
   adminLibrary,
   adminAuditLog,
   adminBilling,
+  adminSync,
+  adminHealth,
   keys,
   apiKeys,
   user,
