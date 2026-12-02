@@ -1425,6 +1425,10 @@ export function getLibraryBrief(id: string): Promise<t.TLibraryBriefResponse> {
   return request.get(endpoints.libraryBrief(id));
 }
 
+export function deleteLibraryBrief(id: string): Promise<void> {
+  return request.delete(endpoints.libraryBrief(id));
+}
+
 export function getLibraryDailyReview(
   offsetMinutes: number,
   extra: number,

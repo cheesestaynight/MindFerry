@@ -1,14 +1,25 @@
 import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { mockClient } from 'test/libraryMocks';
 
 const mockCreate = jest.fn();
+const mockDelete = jest.fn();
 const mockToast = jest.fn();
-let mockDocuments: { data?: { documents: { id: string; title: string }[] } } = {};
-let mockBriefs: { data?: { briefs: typeof BRIEF[] } } = {};
+let mockDocuments: { data?: { documents: { id: string; title: string }[] }; isLoading?: boolean } =
+  {};
+type BriefFixture = Omit<typeof BRIEF, 'status' | 'markdown' | 'html'> & {
+  status: 'ready' | 'running' | 'failed';
+  markdown: string | null;
+  html: string | null;
+};
+let mockBriefs: { data?: { briefs: BriefFixture[] }; isLoading?: boolean } = {};
 let createOptions: {
   onSuccess?: (data: { brief: typeof BRIEF }) => void;
+  onError?: (error: unknown) => void;
+} = {};
+let deleteOptions: {
+  onSuccess?: (data: void, id: string) => void;
   onError?: (error: unknown) => void;
 } = {};
 
@@ -52,6 +63,10 @@ jest.mock('~/data-provider', () => ({
   useCreateLibraryBriefMutation: (options: typeof createOptions) => {
     createOptions = options;
     return { mutate: mockCreate, isLoading: false };
+  },
+  useDeleteLibraryBriefMutation: (options: typeof deleteOptions) => {
+    deleteOptions = options;
+    return { mutate: mockDelete, isLoading: false };
   },
 }));
 
@@ -111,13 +126,17 @@ describe('BriefView', () => {
   });
 
   it('selects the brief it just created', () => {
-    renderView();
+    const { rerender } = renderView();
     fireEvent.change(screen.getByLabelText('com_library_brief_question'), {
       target: { value: 'What about sleep?' },
     });
     fireEvent.click(screen.getByLabelText('Sleep and health'));
     fireEvent.click(screen.getByRole('button', { name: 'com_library_brief_run' }));
     createOptions.onSuccess?.({ brief: BRIEF });
+    // The list is the source of truth for what can be selected: the created
+    // brief only becomes selectable once the refetch brings it into the list.
+    mockBriefs = { data: { briefs: [BRIEF] } };
+    rerender(<BriefView />);
 
     const frame = screen.getByTitle('What do my sources say about sleep?');
     expect(frame.getAttribute('srcDoc')).toContain('Sleep');
@@ -131,5 +150,49 @@ describe('BriefView', () => {
     expect(screen.getByTitle('What do my sources say about sleep?')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'com_library_brief_show_markdown' }));
     expect(screen.getByText(/Based on 1 saved source/)).toBeInTheDocument();
+  });
+
+  it('does not flash the empty states while the lists are still loading', () => {
+    mockDocuments = { isLoading: true };
+    mockBriefs = { isLoading: true };
+    renderView();
+
+    expect(screen.queryByText('com_library_brief_empty')).not.toBeInTheDocument();
+    expect(screen.queryByText('com_library_brief_no_documents')).not.toBeInTheDocument();
+    expect(screen.getAllByText('com_ui_loading').length).toBeGreaterThan(0);
+  });
+
+  it('shows a running brief as generating in the list without selecting it', () => {
+    const running = {
+      ...BRIEF,
+      id: 'brief-2',
+      status: 'running' as const,
+      markdown: null,
+      html: null,
+    };
+    mockBriefs = { data: { briefs: [running] } };
+    renderView();
+
+    expect(screen.getByText('com_library_brief_running')).toBeInTheDocument();
+    expect(screen.queryByTitle('What do my sources say about sleep?')).not.toBeInTheDocument();
+  });
+
+  it('deletes a brief only after a confirm click, and clears the selection', () => {
+    mockBriefs = { data: { briefs: [BRIEF] } };
+    renderView();
+    fireEvent.click(screen.getByRole('button', { name: /What do my sources say about sleep\?/ }));
+    expect(screen.getByTitle('What do my sources say about sleep?')).toBeInTheDocument();
+
+    const deleteButton = screen.getByTestId('library-brief-delete-brief-1');
+    fireEvent.click(deleteButton);
+    expect(mockDelete).not.toHaveBeenCalled();
+    expect(deleteButton).toHaveTextContent('com_library_brief_delete_confirm');
+
+    fireEvent.click(deleteButton);
+    expect(mockDelete).toHaveBeenCalledWith('brief-1');
+    act(() => {
+      deleteOptions.onSuccess?.(undefined, 'brief-1');
+    });
+    expect(screen.queryByTitle('What do my sources say about sleep?')).not.toBeInTheDocument();
   });
 });

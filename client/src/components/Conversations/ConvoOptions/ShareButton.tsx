@@ -49,7 +49,7 @@ export default function ShareButton({
   const queryClient = useQueryClient();
   const [showQR, setShowQR] = useState(true);
   const [sharedLink, setSharedLink] = useState('');
-  const [snapshotFiles, setSnapshotFiles] = useState(true);
+  const [snapshotFiles, setSnapshotFiles] = useState(false);
   const shareFilesSwitchRef = React.useRef<HTMLButtonElement>(null);
   const activeConversationId = useRecoilValue(store.conversationIdByIndex(0));
   const activeLatestMessageId = useLatestMessageId(0);
@@ -92,13 +92,13 @@ export default function ShareButton({
   }, [conversationId, shareId]);
 
   // Reflect an existing link's stored "share files" choice so the control isn't
-  // misleading, and fall back to the enabled default for a conversation with no link
-  // or a legacy link that stored no choice, rather than inheriting the last one.
+  // misleading, and fall back to OFF for a conversation with no link or a legacy
+  // link that stored no choice: files stay private unless the owner opts in.
   useEffect(() => {
     setSnapshotFiles(
       share?.success === true && typeof share.snapshotFiles === 'boolean'
         ? share.snapshotFiles
-        : true,
+        : false,
     );
   }, [conversationId, share?.success, share?.snapshotFiles]);
 

@@ -11,6 +11,7 @@ import type { NextFunction, RequestHandler, Response } from 'express';
 import type { ServerRequest } from '../types/http';
 import type { LibraryTextGenerator } from './llm';
 import type { LibraryService } from './service';
+import type { BriefSourceInput } from './brief';
 import {
   ParseTimeoutError,
   WorkerBusyError,
@@ -18,16 +19,16 @@ import {
   WorkerResultTooLargeError,
   WorkerUnavailableError,
 } from './worker/errors';
-import { createHighlightSchema, KINDS, LOCATIONS, READING_STATUSES, SORTS } from './types';
 import { getLibraryBrief, getLibraryCostCaps, getLibrarySharing, getLibrarySummaryModel, isLibraryEnabled } from './config';
+import { createHighlightSchema, KINDS, LOCATIONS, READING_STATUSES, SORTS } from './types';
 import { FetchError, TooLargeError, UnsafeUrlError } from './net/safeFetch';
+import { checkLlmCostCaps, markLibraryAskConversation } from './costCaps';
 import { ASK_MODES, convertLibraryAskToChat, needsTopic } from './ask';
 import { isConversationImportError } from '../conversations/import';
 import { isContentFilterError } from '../middleware/contentFilter';
 import { buildSummaryPrompt, cleanSummary } from './summarize';
-import { buildBrief, resolveBriefLanguage } from './brief';
-import type { BriefSourceInput } from './brief';
 import { PdfEncryptedError, PdfError } from './pdf/parsePdf';
+import { buildBrief, resolveBriefLanguage } from './brief';
 import { EpubDrmError, EpubError } from './epub/parseEpub';
 import { GoodreadsFormatError } from './import/goodreads';
 import { contextHubRateLimitKey } from '../hub/ratelimit';
@@ -39,7 +40,6 @@ import { NotReadableError } from './ingest/extract';
 import { FeedParseError } from './feed/parseFeed';
 import { MAX_OCR_PAGE_CHARS } from './service';
 import { LibraryModelError } from './llm';
-import { checkLlmCostCaps, markLibraryAskConversation } from './costCaps';
 
 /**
  * HTTP surface of the reading library, for MindFerry's own UI. Every handler is gated by
@@ -437,6 +437,7 @@ export interface LibraryHandlers {
   brief: Handler;
   listBriefs: Handler;
   getBrief: Handler;
+  deleteBrief: Handler;
   ask: Handler;
   count: Handler;
   addBook: Handler;
@@ -1203,6 +1204,20 @@ export function createLibraryHandlers({
     res.status(200).json({ brief: toBriefResponse(brief) });
   };
 
+  /** A brief is the asker's own record, not a document: deleting it removes
+   *  only that record, scoped to the caller, never anyone else's. */
+  const deleteBrief: Handler = async (req, res) => {
+    const userId = gate(req, res);
+    if (!userId) return;
+    if (!getLibraryBrief(req.config).enabled) {
+      return fail(res, 404, 'not_found', 'Briefs are not available');
+    }
+    const service = serviceFor(req);
+    const removed = await service.deleteBrief(userId, param(req, 'id'));
+    if (!removed) return fail(res, 404, 'not_found', 'Brief not found');
+    res.status(204).end();
+  };
+
   const ask: Handler = async (req, res) => {
     const userId = gate(req, res);
     if (!userId) return;
@@ -1573,6 +1588,7 @@ export function createLibraryHandlers({
   brief,
   listBriefs,
   getBrief,
+  deleteBrief,
     addBook,
     importGoodreads,
     importKindle,

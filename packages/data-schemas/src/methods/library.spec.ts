@@ -255,6 +255,25 @@ describe('search ranking', () => {
   });
 });
 
+describe('deleteLibraryBrief', () => {
+  it("deletes the asker's own brief, and refuses a foreign or malformed id", async () => {
+    const { document } = await methods.saveLibraryDocument(userA, doc());
+    const brief = await methods.createLibraryBrief({
+      userId: userA,
+      question: 'What about sleep?',
+      language: 'en',
+      documentIds: [document.id],
+    });
+    expect(brief.status).toBe('running');
+    expect(await methods.deleteLibraryBrief(userB, brief.id)).toBe(false);
+    expect(await methods.getLibraryBrief(userA, brief.id)).not.toBeNull();
+    expect(await methods.deleteLibraryBrief(userA, 'nope')).toBe(false);
+    expect(await methods.deleteLibraryBrief(userA, brief.id)).toBe(true);
+    expect(await methods.getLibraryBrief(userA, brief.id)).toBeNull();
+    expect(await methods.deleteLibraryBrief(userA, brief.id)).toBe(false);
+  });
+});
+
 describe('ownership', () => {
   it("hides, refuses to update and refuses to delete another user's document", async () => {
     const { document } = await methods.saveLibraryDocument(userA, doc());
