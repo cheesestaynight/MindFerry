@@ -5,9 +5,7 @@ export interface StripeEventMethods {
   listStripeEvents: (limit?: number) => Promise<StripeEventItem[]>;
 }
 
-export function createStripeEventMethods(
-  mongoose: typeof import('mongoose'),
-): StripeEventMethods {
+export function createStripeEventMethods(mongoose: typeof import('mongoose')): StripeEventMethods {
   async function listStripeEvents(limit = 50): Promise<StripeEventItem[]> {
     const capped = Math.min(Math.max(Math.floor(limit) || 50, 1), 100);
     const docs = (await mongoose.models.StripeEvent.find({})

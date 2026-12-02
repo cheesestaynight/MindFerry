@@ -319,9 +319,7 @@ export interface LibraryMethods {
    */
   deleteAdminLibraryDocument: (id: string) => Promise<AdminLibraryDocumentDeleteInfo | null>;
   /** Admin-only reads: briefs with their owners, newest first. The list never carries `markdown`/`html`. */
-  listAdminLibraryBriefs: (
-    query: AdminLibraryBriefListQuery,
-  ) => Promise<AdminLibraryBriefListPage>;
+  listAdminLibraryBriefs: (query: AdminLibraryBriefListQuery) => Promise<AdminLibraryBriefListPage>;
   /** Admin-only read: one brief with its rendered body and its owner. `null` when there is none. */
   getAdminLibraryBrief: (id: string) => Promise<AdminLibraryBriefDetail | null>;
   /** Admin-only reads: every public link with its document title and owner, newest first. */
@@ -577,7 +575,6 @@ function toBriefRecord(doc: ILibraryBrief): LibraryBriefRecord {
     updatedAt: doc.updatedAt,
   };
 }
-
 
 export function createLibraryMethods(mongoose: typeof import('mongoose')): LibraryMethods {
   async function saveLibraryDocument(
@@ -1219,97 +1216,136 @@ export function createLibraryMethods(mongoose: typeof import('mongoose')): Libra
   }
 
   /**
- * Common English words that carry no topic, so they never earn a title bonus.
- * Query terms that do carry the topic (claude, code, codex, gemini, cli, ...)
- * are not in this list.
- */
-const LIBRARY_SEARCH_STOPWORDS = new Set([
-  'a', 'an', 'and', 'are', 'as', 'at', 'be', 'been', 'but', 'by', 'can', 'could', 'did',
-  'do', 'does', 'for', 'from', 'has', 'have', 'how', 'in', 'is', 'it', 'its', 'of', 'on',
-  'or', 'that', 'the', 'to', 'was', 'were', 'what', 'when', 'where', 'which', 'who', 'why',
-  'will', 'with', 'would', 'you', 'your',
-]);
+   * Common English words that carry no topic, so they never earn a title bonus.
+   * Query terms that do carry the topic (claude, code, codex, gemini, cli, ...)
+   * are not in this list.
+   */
+  const LIBRARY_SEARCH_STOPWORDS = new Set([
+    'a',
+    'an',
+    'and',
+    'are',
+    'as',
+    'at',
+    'be',
+    'been',
+    'but',
+    'by',
+    'can',
+    'could',
+    'did',
+    'do',
+    'does',
+    'for',
+    'from',
+    'has',
+    'have',
+    'how',
+    'in',
+    'is',
+    'it',
+    'its',
+    'of',
+    'on',
+    'or',
+    'that',
+    'the',
+    'to',
+    'was',
+    'were',
+    'what',
+    'when',
+    'where',
+    'which',
+    'who',
+    'why',
+    'will',
+    'with',
+    'would',
+    'you',
+    'your',
+  ]);
 
-/**
- * A document shorter than this is a snippet, not a source to compare against.
- * Library text comes from Raindrop excerpts, so most documents are short;
- * 50 words keeps the bar low while still filtering one-sentence posts.
- */
-const MIN_SUBSTANCE_WORDS = 50;
+  /**
+   * A document shorter than this is a snippet, not a source to compare against.
+   * Library text comes from Raindrop excerpts, so most documents are short;
+   * 50 words keeps the bar low while still filtering one-sentence posts.
+   */
+  const MIN_SUBSTANCE_WORDS = 50;
 
-/**
- * How much extra a document earns for being long enough to discuss the
- * topic, on top of `substanceBonus`. It grows with the log of the word
- * count past the substance bar and stops at +0.6 (reached at 200 words),
- * so a very long document cannot outrank a more relevant one on length
- * alone. A 60-word post adds ~0.08, a 100-word document ~0.30, and a
- * 200-word document the full 0.6.
- */
-const MAX_DEPTH_BONUS = 0.6;
+  /**
+   * How much extra a document earns for being long enough to discuss the
+   * topic, on top of `substanceBonus`. It grows with the log of the word
+   * count past the substance bar and stops at +0.6 (reached at 200 words),
+   * so a very long document cannot outrank a more relevant one on length
+   * alone. A 60-word post adds ~0.08, a 100-word document ~0.30, and a
+   * 200-word document the full 0.6.
+   */
+  const MAX_DEPTH_BONUS = 0.6;
 
-/**
- * How much each distinct query term covered by the title is worth, on
- * top of `titleBonus`. A title that names more of the question's terms is
- * more likely to be about the question than one that mentions a single
- * tool, so covering three terms beats covering two even when the title
- * bonus itself is capped. Capped at +0.75, so a title that merely lists
- * the tools still cannot dominate.
- */
-const COVERAGE_PER_TERM = 0.17;
-const MAX_COVERAGE_BONUS = 0.75;
+  /**
+   * How much each distinct query term covered by the title is worth, on
+   * top of `titleBonus`. A title that names more of the question's terms is
+   * more likely to be about the question than one that mentions a single
+   * tool, so covering three terms beats covering two even when the title
+   * bonus itself is capped. Capped at +0.75, so a title that merely lists
+   * the tools still cannot dominate.
+   */
+  const COVERAGE_PER_TERM = 0.17;
+  const MAX_COVERAGE_BONUS = 0.75;
 
-/**
- * Re-rank MongoDB $text candidates. $text textScore rewards term density, so a
- * one-sentence post that lists every query term outranks a longer document
- * that discusses the topic. The adjusted score keeps textScore as the base
- * and adds four bounded signals from the summary projection: title relevance
- * (+0.25 per distinct query term present as a whole word in the title,
- * capped at +0.5, so a title that merely lists the tools cannot dominate),
- * substance (log10(wordCount + 1) - 1, floored at 0, so
- * a 10-word post adds ~0 and a 200+ word document adds ~1.3), depth
- * (log10(wordCount / 50), floored at 0 and capped at +0.6, so a document
- * keeps earning for length up to 200 words and no further), and title
- * coverage (+0.17 per distinct query term present in the title, capped
- * at +0.75, so a document that covers more of the question's terms
- * outranks one that only repeats a single term). Documents
- * under MIN_SUBSTANCE_WORDS rank below every document that clears the bar.
- */
-function rankLibrarySearchResults(
-  docs: (ILibraryDocument & { score?: number })[],
-  query: string,
-): (ILibraryDocument & { score?: number })[] {
-  const terms = [...new Set(query.toLowerCase().split(/[^a-z0-9]+/))].filter(
-    (term) => term.length > 1 && !LIBRARY_SEARCH_STOPWORDS.has(term),
-  );
-  const ranked = docs.map((doc) => {
-    const titleWords = new Set((doc.title ?? '').toLowerCase().split(/[^a-z0-9]+/));
-    const titleHits = terms.filter((term) => titleWords.has(term)).length;
-    const titleBonus = Math.min(0.5, 0.25 * titleHits);
-    const substanceBonus = Math.max(0, Math.log10((doc.wordCount ?? 0) + 1) - 1);
-    const depthBonus = Math.min(
-      MAX_DEPTH_BONUS,
-      Math.max(0, Math.log10((doc.wordCount ?? 0) / 50)),
+  /**
+   * Re-rank MongoDB $text candidates. $text textScore rewards term density, so a
+   * one-sentence post that lists every query term outranks a longer document
+   * that discusses the topic. The adjusted score keeps textScore as the base
+   * and adds four bounded signals from the summary projection: title relevance
+   * (+0.25 per distinct query term present as a whole word in the title,
+   * capped at +0.5, so a title that merely lists the tools cannot dominate),
+   * substance (log10(wordCount + 1) - 1, floored at 0, so
+   * a 10-word post adds ~0 and a 200+ word document adds ~1.3), depth
+   * (log10(wordCount / 50), floored at 0 and capped at +0.6, so a document
+   * keeps earning for length up to 200 words and no further), and title
+   * coverage (+0.17 per distinct query term present in the title, capped
+   * at +0.75, so a document that covers more of the question's terms
+   * outranks one that only repeats a single term). Documents
+   * under MIN_SUBSTANCE_WORDS rank below every document that clears the bar.
+   */
+  function rankLibrarySearchResults(
+    docs: (ILibraryDocument & { score?: number })[],
+    query: string,
+  ): (ILibraryDocument & { score?: number })[] {
+    const terms = [...new Set(query.toLowerCase().split(/[^a-z0-9]+/))].filter(
+      (term) => term.length > 1 && !LIBRARY_SEARCH_STOPWORDS.has(term),
     );
-    const coverageBonus = Math.min(MAX_COVERAGE_BONUS, COVERAGE_PER_TERM * titleHits);
-    return {
-      doc,
-      substantive: (doc.wordCount ?? 0) >= MIN_SUBSTANCE_WORDS,
-      score: (doc.score ?? 0) + titleBonus + substanceBonus + depthBonus + coverageBonus,
-    };
-  });
-  ranked.sort((a, b) => {
-    if (a.substantive !== b.substantive) {
-      return a.substantive ? -1 : 1;
-    }
-    return b.score - a.score;
-  });
-  return ranked.map(({ doc }) => doc);
-}
+    const ranked = docs.map((doc) => {
+      const titleWords = new Set((doc.title ?? '').toLowerCase().split(/[^a-z0-9]+/));
+      const titleHits = terms.filter((term) => titleWords.has(term)).length;
+      const titleBonus = Math.min(0.5, 0.25 * titleHits);
+      const substanceBonus = Math.max(0, Math.log10((doc.wordCount ?? 0) + 1) - 1);
+      const depthBonus = Math.min(
+        MAX_DEPTH_BONUS,
+        Math.max(0, Math.log10((doc.wordCount ?? 0) / 50)),
+      );
+      const coverageBonus = Math.min(MAX_COVERAGE_BONUS, COVERAGE_PER_TERM * titleHits);
+      return {
+        doc,
+        substantive: (doc.wordCount ?? 0) >= MIN_SUBSTANCE_WORDS,
+        score: (doc.score ?? 0) + titleBonus + substanceBonus + depthBonus + coverageBonus,
+      };
+    });
+    ranked.sort((a, b) => {
+      if (a.substantive !== b.substantive) {
+        return a.substantive ? -1 : 1;
+      }
+      return b.score - a.score;
+    });
+    return ranked.map(({ doc }) => doc);
+  }
 
-async function searchLibraryDocuments(
+  async function searchLibraryDocuments(
     userId: string,
     query: string,
-  limit: number = 20,
+    limit: number = 20,
     options?: { minWordCount?: number },
   ): Promise<LibraryDocumentSummary[]> {
     const term = query.trim();
@@ -1318,16 +1354,16 @@ async function searchLibraryDocuments(
     }
     const LibraryDocument = mongoose.models.LibraryDocument;
     const docs = (await LibraryDocument.find(
-    {
-      userId: toObjectId(userId),
-      $text: { $search: term },
-      // Ask retrieval only: skip title-only documents (wordCount below
-      // the Ask minimum) - they carry no citable content. The library
-      // search leaves minWordCount unset, so it still finds them.
-      ...(options?.minWordCount !== undefined
-        ? { wordCount: { $gte: options.minWordCount } }
-        : {}),
-    },
+      {
+        userId: toObjectId(userId),
+        $text: { $search: term },
+        // Ask retrieval only: skip title-only documents (wordCount below
+        // the Ask minimum) - they carry no citable content. The library
+        // search leaves minWordCount unset, so it still finds them.
+        ...(options?.minWordCount !== undefined
+          ? { wordCount: { $gte: options.minWordCount } }
+          : {}),
+      },
       { ...SUMMARY_PROJECTION, score: { $meta: 'textScore' } },
     )
       .sort({ score: { $meta: 'textScore' } })
@@ -1701,9 +1737,7 @@ async function searchLibraryDocuments(
     ).lean()) as unknown as ILibraryProgress;
     return toProgressRecord(doc);
   }
-  async function createLibraryBrief(
-    input: LibraryBriefInput,
-  ): Promise<LibraryBriefRecord> {
+  async function createLibraryBrief(input: LibraryBriefInput): Promise<LibraryBriefRecord> {
     const doc = (await mongoose.models.LibraryBrief.create({
       userId: toObjectId(input.userId),
       question: input.question,
@@ -1743,10 +1777,7 @@ async function searchLibraryDocuments(
     return doc ? toBriefRecord(doc) : null;
   }
 
-  async function listLibraryBriefs(
-    userId: string,
-    limit = 20,
-  ): Promise<LibraryBriefRecord[]> {
+  async function listLibraryBriefs(userId: string, limit = 20): Promise<LibraryBriefRecord[]> {
     const docs = (await mongoose.models.LibraryBrief.find({ userId: toObjectId(userId) })
       .sort({ createdAt: -1 })
       .limit(limit)

@@ -1965,10 +1965,13 @@ describe('admin reads and deletes', () => {
     await methods.saveLibraryDocument(userA, doc({ urlKey: 'a' }));
     await methods.saveLibraryDocument(userA, doc({ urlKey: 'b', kind: 'pdf' }));
     await methods.saveLibraryDocument(userB, doc({ urlKey: 'c' }));
-    await methods.saveLibraryDocument(userB, doc({
-      urlKey: 'd',
-      source: { provider: 'raindrop', externalId: 'r1' },
-    }));
+    await methods.saveLibraryDocument(
+      userB,
+      doc({
+        urlKey: 'd',
+        source: { provider: 'raindrop', externalId: 'r1' },
+      }),
+    );
     expect((await methods.listAdminLibraryDocuments({ owner: userB, limit: 50 })).total).toBe(2);
     expect(
       (await methods.listAdminLibraryDocuments({ kind: 'pdf', limit: 50 })).documents.map(
@@ -1980,12 +1983,10 @@ describe('admin reads and deletes', () => {
         (d) => d.urlKey,
       ),
     ).toEqual(['d']);
-    expect(
-      (await methods.listAdminLibraryDocuments({ source: 'web', limit: 50 })).total,
-    ).toBe(3);
-    expect(
-      (await methods.listAdminLibraryDocuments({ owner: 'not-an-id', limit: 50 })).total,
-    ).toBe(0);
+    expect((await methods.listAdminLibraryDocuments({ source: 'web', limit: 50 })).total).toBe(3);
+    expect((await methods.listAdminLibraryDocuments({ owner: 'not-an-id', limit: 50 })).total).toBe(
+      0,
+    );
   });
 
   it('pages documents with limit and offset', async () => {
@@ -2009,7 +2010,9 @@ describe('admin reads and deletes', () => {
       ownerId: userA,
       orphaned: true,
     });
-    expect(await methods.getAdminLibraryDocument(new mongoose.Types.ObjectId().toString())).toBeNull();
+    expect(
+      await methods.getAdminLibraryDocument(new mongoose.Types.ObjectId().toString()),
+    ).toBeNull();
     expect(await methods.getAdminLibraryDocument('nope')).toBeNull();
   });
 
