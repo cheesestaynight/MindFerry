@@ -39,15 +39,15 @@ import type { AskEntry, AskMode, AskSource } from './ask';
 import type { FeedFetchResult } from './feed/fetchFeed';
 import type { LibraryIngest } from './worker/ingest';
 import type { FetchedImage } from './ingest/image';
+import type { BriefSourceInput } from './brief';
 import type { ExportFormat } from './export';
 import type { InboundEmail } from './inbox';
 import type { ChatSource } from './chat';
-import type { BriefSourceInput } from './brief';
+import { ASK_LIMITS, MIN_ASK_WORD_COUNT, MIN_CHARS_PER_DOCUMENT, needsTopic } from './ask';
 import { EXPORT_MAX_HIGHLIGHTS, highlightsToCsv, highlightsToMarkdown } from './export';
 import { emailKey, generateInboxToken, hashInboxToken, textToHtml } from './inbox';
 import { readingMinutes, sanitizeArticleHtml, totalWords } from './ingest/extract';
 import { DEFAULT_REVIEW_PER_DAY, MAX_REVIEW_EXTRA, startOfDay } from './review';
-import { ASK_LIMITS, MIN_ASK_WORD_COUNT, MIN_CHARS_PER_DOCUMENT, needsTopic } from './ask';
 import { locationFor, parseGoodreadsCsv } from './import/goodreads';
 import { createAnchor, resolveAnchor } from './anchor/textQuote';
 import { fetchFeed, subscribeToUrl } from './feed/fetchFeed';
@@ -119,6 +119,11 @@ type Methods = Pick<
   | 'reanchorLibraryHighlights'
   | 'getLibraryProgress'
   | 'setLibraryProgress'
+  | 'createLibraryBrief'
+  | 'updateLibraryBrief'
+  | 'listLibraryBriefs'
+  | 'getLibraryBrief'
+  | 'deleteLibraryBrief'
 >;
 
 export interface LibraryServiceDeps {
@@ -331,6 +336,8 @@ export interface LibraryService {
   ) => Promise<LibraryBriefRecord | null>;
   listBriefs: (userId: string, limit?: number) => Promise<LibraryBriefRecord[]>;
   getBrief: (userId: string, briefId: string) => Promise<LibraryBriefRecord | null>;
+  /** Deletes the person's own brief; false when the id is not theirs or not found. */
+  deleteBrief: (userId: string, briefId: string) => Promise<boolean>;
   /** How many documents the person has saved. */
   count: (userId: string) => Promise<number>;
   /**
@@ -1243,6 +1250,10 @@ export function createLibraryService({
 
     getBrief(userId: string, briefId: string) {
       return methods.getLibraryBrief(userId, briefId);
+    },
+
+    deleteBrief(userId: string, briefId: string) {
+      return methods.deleteLibraryBrief(userId, briefId);
     },
 
     reviewHighlight(userId: string, id: string, action: ReviewAction) {
