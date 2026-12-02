@@ -342,6 +342,7 @@ router.post('/ask', ...browse, requirePro('askLibrary'), handlers.ask);
 router.post('/briefs', ...save, libraryBriefLimiter, handlers.brief);
 router.get('/briefs', ...browse, handlers.listBriefs);
 router.get('/briefs/:id', ...browse, handlers.getBrief);
+router.delete('/briefs/:id', ...browse, handlers.deleteBrief);
 router.get('/count', ...browse, handlers.count);
 router.get('/folders', ...browse, handlers.listFolders);
 router.post('/folders', ...browse, handlers.createFolder);
