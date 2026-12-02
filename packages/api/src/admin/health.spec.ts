@@ -123,13 +123,13 @@ describe('createAdminHealthHandlers', () => {
       expect(body.crons).toEqual([
         {
           name: 'raindrop-sync',
-          schedule: 'daily (host cron)',
+          schedule: '03:30 UTC daily',
           lastRunAt: new Date('2026-12-01T03:00:00Z'),
           status: 'ok',
         },
         {
           name: 'skyloom-sync',
-          schedule: '03:00 UTC daily',
+          schedule: '03:30 UTC daily',
           lastRunAt: new Date('2026-12-01T03:00:00Z'),
           status: 'error',
         },
@@ -169,7 +169,7 @@ describe('createAdminHealthHandlers', () => {
       expect(status).toHaveBeenCalledWith(200);
       expect(json.mock.calls[0][0].crons[0]).toEqual({
         name: 'raindrop-sync',
-        schedule: 'daily (host cron)',
+        schedule: '03:30 UTC daily',
         lastRunAt: new Date('2026-12-01T03:00:00Z'),
         status: 'unknown',
       });
