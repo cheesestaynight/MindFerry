@@ -23,10 +23,10 @@ import type { ServerRequest } from '~/types/http';
  * check. Disk is `fs.statfs` on the backend working directory; the exact
  * path checked is reported.
  *
- * Cron schedules are static (design + repo evidence, not live-verified):
- * raindrop has no exact time in the repo; skyloom's script comment says
- * 03:00 UTC while the design says 03:30; vault 02:30 UTC and backup 03:30
- * are design-only; lint runs nightly (no time stated). `lastRunAt` comes
+ * Cron schedules are static, live-verified from the host crontab (read
+ * 2026-12-02 during deploy verification): raindrop and skyloom both run
+ * 03:30 UTC, vault 02:30 UTC, backup 03:30; lint runs nightly (no time
+ * stated). `lastRunAt` comes
  * from SyncRun records for raindrop/skyloom only — no audit action exists
  * for backup, lint or vault, so theirs is always null until one is added.
  */
@@ -40,8 +40,8 @@ interface CronDefinition {
 }
 
 const ADMIN_CRONS: CronDefinition[] = [
-  { name: 'raindrop-sync', schedule: 'daily (host cron)', source: 'raindrop' },
-  { name: 'skyloom-sync', schedule: '03:00 UTC daily', source: 'skyloom' },
+  { name: 'raindrop-sync', schedule: '03:30 UTC daily', source: 'raindrop' },
+  { name: 'skyloom-sync', schedule: '03:30 UTC daily', source: 'skyloom' },
   { name: 'vault-export', schedule: '02:30 UTC daily', source: 'vault' },
   { name: 'backup', schedule: '03:30 daily' },
   { name: 'lint', schedule: 'nightly' },
