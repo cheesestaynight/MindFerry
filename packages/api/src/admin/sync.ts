@@ -37,14 +37,14 @@ import { buildAuditContext } from './context';
 const SYNC_SOURCES: readonly SyncSource[] = ['raindrop', 'skyloom', 'vault'] as const;
 
 /**
- * Schedules are what the repo + design state, not live-verified times:
- * raindrop has no exact time in the repo (host cron, time unconfirmed);
- * skyloom's script comment says 03:00 UTC while the design says 03:30;
- * vault's 02:30 UTC is design-only (it runs outside this backend).
+ * Schedules are live-verified from the host crontab (read 2026-12-02 during
+ * deploy verification): raindrop and skyloom both run 03:30 UTC, vault
+ * 02:30 UTC. (An earlier version carried skyloom as 03:00 UTC from its
+ * script comment; the real cron is 03:30.) Vault runs outside this backend.
  */
 const SYNC_SCHEDULES: Record<SyncSource, string> = {
-  raindrop: 'daily (host cron)',
-  skyloom: '03:00 UTC daily',
+  raindrop: '03:30 UTC daily',
+  skyloom: '03:30 UTC daily',
   vault: '02:30 UTC daily',
 };
 
