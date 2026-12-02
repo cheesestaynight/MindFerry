@@ -479,3 +479,108 @@ export interface LibraryUnitTextInput {
 export type LibraryUnitTextResult =
   | { status: 'saved'; unit: LibraryUnitRecord; needsOcr: boolean }
   | { status: 'not_found' | 'has_text' };
+
+/* ── Admin library reads (ACCESS_ADMIN only) ────────────────────────────── */
+
+/** A document as the admin list sees it: the summary plus its owner. */
+export interface AdminLibraryDocument extends LibraryDocumentSummary {
+  ownerId: string;
+  ownerEmail: string | null;
+  ownerName: string | null;
+  /** The owner user no longer exists; the document is kept for review, never auto-deleted. */
+  orphaned: boolean;
+}
+
+/** A document as the admin detail view sees it: the admin summary plus its body. */
+export interface AdminLibraryDocumentDetail extends AdminLibraryDocument {
+  contentHtml: string;
+  text: string;
+}
+
+/** Filters for the admin document list. `source: 'web'` means no `source.provider` is set. */
+export interface AdminLibraryDocumentListQuery {
+  owner?: string;
+  kind?: LibraryKindValue;
+  source?: 'web' | 'raindrop' | 'skyloom' | 'notion' | 'vault';
+  /** Only documents whose owner user no longer exists (`true`), or only owned ones (`false`). */
+  orphan?: boolean;
+  limit: number;
+  offset?: number;
+}
+
+export interface AdminLibraryDocumentListPage {
+  documents: AdminLibraryDocument[];
+  total: number;
+}
+
+/** What the admin delete returns about the removed document, for the audit entry. */
+export interface AdminLibraryDocumentDeleteInfo {
+  ownerId: string;
+  title: string;
+}
+
+/**
+ * A brief as the admin list sees it: the record without its rendered body,
+ * plus its owner. The list never carries `markdown`/`html`; the detail does.
+ */
+export interface AdminLibraryBrief extends Omit<LibraryBriefRecord, 'markdown' | 'html'> {
+  ownerEmail: string | null;
+  ownerName: string | null;
+}
+
+/** A brief as the admin detail view sees it: the admin brief plus its rendered body. */
+export interface AdminLibraryBriefDetail extends AdminLibraryBrief {
+  markdown: string | null;
+  html: string | null;
+}
+
+/** Filters for the admin brief list. `date` is a UTC calendar day (`YYYY-MM-DD`). */
+export interface AdminLibraryBriefListQuery {
+  owner?: string;
+  date?: string;
+  limit: number;
+  offset?: number;
+}
+
+export interface AdminLibraryBriefListPage {
+  briefs: AdminLibraryBrief[];
+  total: number;
+}
+
+/**
+ * One public link (a `LibraryShare` row) as the admin list stores it. The
+ * `token` stays server-side: the HTTP layer turns it into the public `url`
+ * and never sends the token itself.
+ */
+export interface AdminLibraryShareRow {
+  id: string;
+  documentId: string;
+  documentTitle: string | null;
+  ownerId: string;
+  ownerEmail: string | null;
+  token: string;
+  createdAt: Date;
+}
+
+export interface AdminLibraryShareListPage {
+  links: AdminLibraryShareRow[];
+  total: number;
+}
+
+/** What the admin revoke returns about the withdrawn link, for the audit entry. */
+export interface AdminLibraryShareDeleteInfo {
+  ownerId: string;
+  documentId: string;
+  documentTitle: string | null;
+}
+
+/** A public link as the admin dashboard consumes it: the share's public URL, no token. */
+export interface AdminPublicLink {
+  id: string;
+  documentId: string;
+  documentTitle: string | null;
+  ownerId: string;
+  ownerEmail: string | null;
+  url: string | null;
+  createdAt: Date;
+}
