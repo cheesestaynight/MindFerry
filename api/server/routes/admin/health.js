@@ -11,9 +11,12 @@
  * FreeLLMAPI is reached the way the backend is configured to reach it: the
  * `FREELLMAPI_BASE_URL` env var (`http://freellmapi:3001/v1` in the Docker
  * overlay — see `docs/freellmapi.md`). The check is a GET on `<baseURL>/models`
- * (the endpoint `models.fetch: true` queries on startup), 5 s timeout. With
- * no base URL configured the check reports 'unknown' — never a fabricated
- * result. Disk is `fs.statfs` on the backend working directory.
+ * (the endpoint `models.fetch: true` queries on startup), 5 s timeout, with
+ * the unified `FREELLMAPI_KEY` as a Bearer token when configured — `/models`
+ * requires auth, so without the key freellmapi answers 401 even when healthy
+ * (a bare 401 with no key configured reports 'ok' as reachable, never an
+ * outage). With no base URL configured the check reports 'unknown' — never a
+ * fabricated result. Disk is `fs.statfs` on the backend working directory.
  */
 const express = require('express');
 const fs = require('fs');
@@ -38,9 +41,17 @@ async function checkFreellmapi() {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), FREELLMAPI_TIMEOUT_MS);
     try {
+      // `/models` requires the unified key (the same key the app's LLM calls
+      // use). Without it freellmapi answers 401 even when healthy, so a bare
+      // 401 must not read as an outage.
+      const apiKey = process.env.FREELLMAPI_KEY;
       const res = await fetch(`${baseURL.replace(/\/$/, '')}/models`, {
         signal: controller.signal,
+        ...(apiKey ? { headers: { Authorization: `Bearer ${apiKey}` } } : {}),
       });
+      if (res.status === 401 && !apiKey) {
+        return { status: 'ok', detail: 'freellmapi reachable (auth required)' };
+      }
       if (!res.ok) {
         return { status: 'error', detail: `freellmapi responded ${res.status}` };
       }
