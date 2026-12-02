@@ -226,4 +226,33 @@ describe('brief handlers', () => {
     await handlers.getBrief(reqFor('missing'), missing.response);
     expect(missing.out.status).toBe(404);
   });
+
+  it('deletes the asker\'s own brief, and 404s for a missing or foreign one', async () => {
+    const { generateText } = stubGenerator();
+    const { handlers, id } = await setup(generateText);
+    const created = reply();
+    await handlers.brief(req({ documentIds: [id], question: 'What about sleep?' }), created.response);
+    expect(created.out.status).toBe(200);
+    const briefId = (created.out.body as { brief: { id: string } }).brief.id;
+
+    const foreign = reply();
+    await handlers.deleteBrief(
+      { ...reqFor(briefId), user: { id: 'u2' } } as unknown as ServerRequest,
+      foreign.response,
+    );
+    expect(foreign.out.status).toBe(404);
+
+    const removed = reply();
+    await handlers.deleteBrief(reqFor(briefId), removed.response);
+    expect(removed.out.status).toBe(204);
+    const listed = reply();
+    await handlers.listBriefs(req({}), listed.response);
+    expect(
+      (listed.out.body as { briefs: { id: string }[] }).briefs.map((entry) => entry.id),
+    ).not.toContain(briefId);
+
+    const missing = reply();
+    await handlers.deleteBrief(reqFor('missing'), missing.response);
+    expect(missing.out.status).toBe(404);
+  });
 });
