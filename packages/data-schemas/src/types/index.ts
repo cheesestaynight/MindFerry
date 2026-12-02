@@ -14,6 +14,7 @@ export * from './session';
 export * from './passkey';
 export * from './balance';
 export * from './stripeEvent';
+export * from './syncRun';
 export * from './banner';
 export * from './transaction';
 export * from './message';
