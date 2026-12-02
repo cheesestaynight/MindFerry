@@ -118,7 +118,7 @@ describe('createAdminSyncHandlers', () => {
       ]);
       expect(body.sources[0]).toMatchObject({
         source: 'raindrop',
-        schedule: 'daily (host cron)',
+        schedule: '03:30 UTC daily',
         runnable: true,
         lastRunAt: new Date('2026-12-01T03:00:00Z'),
         docsSynced: 12,
@@ -129,7 +129,7 @@ describe('createAdminSyncHandlers', () => {
       });
       expect(body.sources[1]).toMatchObject({
         source: 'skyloom',
-        schedule: '03:00 UTC daily',
+        schedule: '03:30 UTC daily',
         runnable: true,
         lastRunAt: null,
         docsSynced: null,
