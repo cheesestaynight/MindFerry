@@ -1,5 +1,7 @@
 import type {
-  LibraryBookInput, LibraryBriefInput, LibraryBriefRecord,
+  LibraryBookInput,
+  LibraryBriefInput,
+  LibraryBriefRecord,
   LibraryDocumentInput,
   LibraryDocumentRecord,
   LibraryFeedState,
@@ -20,7 +22,7 @@ export function createFakeLibraryMethods() {
   const documents = new Map<string, LibraryDocumentRecord & { userId: string }>();
   const highlights = new Map<string, LibraryHighlightRecord & { userId: string }>();
   const progress = new Map<string, LibraryProgressRecord & { userId: string }>();
-const briefs = new Map<string, LibraryBriefRecord>();
+  const briefs = new Map<string, LibraryBriefRecord>();
   const units = new Map<string, LibraryUnitRecord & { userId: string }>();
   const resources = new Map<string, LibraryResourceRecord & { userId: string }>();
   const sources = new Map<string, Uint8Array>();
@@ -406,14 +408,16 @@ const briefs = new Map<string, LibraryBriefRecord>();
       const rows = [...documents.values()]
         .filter((d) => (query.owner === undefined ? true : d.userId === query.owner))
         .filter((d) => (query.kind === undefined ? true : d.kind === query.kind))
-        .filter((d) =>
-          query.source === undefined
-            ? true
-            : query.source === 'web'
-              ? d.source?.provider === undefined
-              : d.source?.provider === query.source,
-        )
-        .filter((d) => (query.orphan === undefined ? true : query.orphan === false))
+        .filter((d) => {
+          if (query.source === undefined) {
+            return true;
+          }
+          if (query.source === 'web') {
+            return d.source?.provider === undefined;
+          }
+          return d.source?.provider === query.source;
+        })
+        .filter(() => (query.orphan === undefined ? true : query.orphan === false))
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
       const total = rows.length;
       const page = rows.slice(query.offset ?? 0, (query.offset ?? 0) + query.limit);
@@ -462,9 +466,7 @@ const briefs = new Map<string, LibraryBriefRecord>();
       const rows = [...briefs.values()]
         .filter((b) => (query.owner === undefined ? true : b.userId === query.owner))
         .filter((b) =>
-          query.date === undefined
-            ? true
-            : b.createdAt.toISOString().slice(0, 10) === query.date,
+          query.date === undefined ? true : b.createdAt.toISOString().slice(0, 10) === query.date,
         )
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
       const total = rows.length;
@@ -589,7 +591,21 @@ const briefs = new Map<string, LibraryBriefRecord>();
       briefs.set(record.id, record);
       return { ...record };
     },
-    async updateLibraryBrief(userId: string, briefId: string, patch: Partial<{ status: 'running' | 'ready' | 'failed'; markdown: string | null; html: string | null; wordCount: number; sourcesUsed: number; costUsd: number; inputTokens: number; outputTokens: number; error: string | null }>) {
+    async updateLibraryBrief(
+      userId: string,
+      briefId: string,
+      patch: Partial<{
+        status: 'running' | 'ready' | 'failed';
+        markdown: string | null;
+        html: string | null;
+        wordCount: number;
+        sourcesUsed: number;
+        costUsd: number;
+        inputTokens: number;
+        outputTokens: number;
+        error: string | null;
+      }>,
+    ) {
       const record = briefs.get(briefId);
       if (!record || record.userId !== userId) return null;
       Object.assign(record, patch, { updatedAt: new Date() });
