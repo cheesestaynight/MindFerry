@@ -274,6 +274,8 @@ export interface LibraryMethods {
   ) => Promise<LibraryBriefRecord | null>;
   listLibraryBriefs: (userId: string, limit?: number) => Promise<LibraryBriefRecord[]>;
   getLibraryBrief: (userId: string, briefId: string) => Promise<LibraryBriefRecord | null>;
+  /** Deletes the person's own brief; false when the id is not theirs or not found. */
+  deleteLibraryBrief: (userId: string, briefId: string) => Promise<boolean>;
   /** Follows a feed. Following one already followed changes nothing; past `maxFeeds` nothing is added. */
   addLibraryFeed: (
     userId: string,
@@ -1799,6 +1801,17 @@ export function createLibraryMethods(mongoose: typeof import('mongoose')): Libra
     return doc ? toBriefRecord(doc) : null;
   }
 
+  async function deleteLibraryBrief(userId: string, briefId: string): Promise<boolean> {
+    if (!Types.ObjectId.isValid(briefId)) {
+      return false;
+    }
+    const result = await mongoose.models.LibraryBrief.deleteOne({
+      _id: toObjectId(briefId),
+      userId: toObjectId(userId),
+    });
+    return result.deletedCount > 0;
+  }
+
   async function addLibraryFeed(
     userId: string,
     input: LibraryFeedInput,
@@ -2723,6 +2736,7 @@ export function createLibraryMethods(mongoose: typeof import('mongoose')): Libra
     updateLibraryBrief,
     listLibraryBriefs,
     getLibraryBrief,
+    deleteLibraryBrief,
     addLibraryFeed,
     listLibraryFeeds,
     getLibraryFeed,
