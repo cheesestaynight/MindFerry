@@ -207,9 +207,16 @@ describe('ShareButton', () => {
       </QueryClientProvider>,
     );
 
-    expect(screen.getByRole('switch', { name: 'com_ui_share_files' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'com_ui_share_files' })).not.toBeChecked();
     const sharedLinkInput = screen.queryByTestId('shared-link-url') as HTMLInputElement | null;
     expect(sharedLinkInput?.value ?? '').not.toContain('/share/share-1');
+  });
+
+  it('defaults the file choice to off for a conversation with no link yet', () => {
+    mockShare = { success: true, shareId: null };
+    renderShareButton('conversation-new');
+
+    expect(screen.getByRole('switch', { name: 'com_ui_share_files' })).not.toBeChecked();
   });
 
   it('targets the active branch tail when sharing the open conversation', () => {
