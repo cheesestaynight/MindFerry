@@ -6,6 +6,8 @@ import { mockClient } from 'test/libraryMocks';
 const mockCreate = jest.fn();
 const mockDelete = jest.fn();
 const mockToast = jest.fn();
+let mockCreateLoading = false;
+let mockCreateVariables: { documentIds: string[]; question: string } | undefined;
 let mockDocuments: { data?: { documents: { id: string; title: string }[] }; isLoading?: boolean } =
   {};
 type BriefFixture = Omit<typeof BRIEF, 'status' | 'markdown' | 'html'> & {
@@ -62,7 +64,7 @@ jest.mock('~/data-provider', () => ({
   useLibraryBriefsQuery: () => mockBriefs,
   useCreateLibraryBriefMutation: (options: typeof createOptions) => {
     createOptions = options;
-    return { mutate: mockCreate, isLoading: false };
+    return { mutate: mockCreate, isLoading: mockCreateLoading, variables: mockCreateVariables };
   },
   useDeleteLibraryBriefMutation: (options: typeof deleteOptions) => {
     deleteOptions = options;
@@ -77,6 +79,8 @@ const renderView = () => render(<BriefView />, { wrapper: MemoryRouter });
 beforeEach(() => {
   mockDocuments = { data: { documents: DOCS } };
   mockBriefs = { data: { briefs: [] } };
+  mockCreateLoading = false;
+  mockCreateVariables = undefined;
 });
 afterEach(() => jest.clearAllMocks());
 
@@ -169,12 +173,69 @@ describe('BriefView', () => {
       status: 'running' as const,
       markdown: null,
       html: null,
+      // A running brief only reads as generating while it is fresh; the
+      // fixture date is from the original brief and would count as stale.
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
     };
     mockBriefs = { data: { briefs: [running] } };
     renderView();
 
     expect(screen.getByText('com_library_brief_running')).toBeInTheDocument();
     expect(screen.queryByTitle('What do my sources say about sleep?')).not.toBeInTheDocument();
+  });
+
+  it('shows a generating row at once while the brief is being created', () => {
+    mockCreateLoading = true;
+    mockCreateVariables = { documentIds: ['doc-a'], question: 'What about sleep?' };
+    renderView();
+
+    expect(screen.getByText('What about sleep?')).toBeInTheDocument();
+    expect(screen.getByText('com_library_brief_running')).toBeInTheDocument();
+    expect(screen.queryByText('com_library_brief_empty')).not.toBeInTheDocument();
+  });
+
+  it('does not duplicate the generating row once the running brief is listed', () => {
+    mockCreateLoading = true;
+    mockCreateVariables = { documentIds: ['doc-a'], question: 'What about sleep?' };
+    mockBriefs = {
+      data: {
+        briefs: [
+          {
+            ...BRIEF,
+            id: 'brief-2',
+            question: 'What about sleep?',
+            status: 'running' as const,
+            markdown: null,
+            html: null,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          },
+        ],
+      },
+    };
+    renderView();
+
+    expect(screen.getAllByText('com_library_brief_running')).toHaveLength(1);
+  });
+
+  it('reads a long-running brief as failed instead of spinning forever', () => {
+    const stale = {
+      ...BRIEF,
+      id: 'brief-2',
+      status: 'running' as const,
+      markdown: null,
+      html: null,
+      createdAt: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+      updatedAt: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+    };
+    mockBriefs = { data: { briefs: [stale] } };
+    renderView();
+
+    expect(screen.queryByText('com_library_brief_running')).not.toBeInTheDocument();
+    expect(screen.getByText(/com_library_brief_failed/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /What do my sources say about sleep\?/ }));
+    expect(screen.getByRole('alert')).toBeInTheDocument();
   });
 
   it('deletes a brief only after a confirm click, and clears the selection', () => {

@@ -3942,7 +3942,7 @@
   "com_library_brief_documents_hint": "Pick up to 12 documents. Only documents with enough text are used.",
   "com_library_brief_no_documents": "No documents yet.",
   "com_library_brief_run": "Write brief",
-  "com_library_brief_running": "Writing your brief...",
+  "com_library_brief_running": "Writing your brief…",
   "com_library_brief_note": "Briefs use the deployment Haiku model. Each brief costs a few cents and is capped at $0.05.",
   "com_library_brief_list_title": "Your briefs",
   "com_library_brief_empty": "No briefs yet.",

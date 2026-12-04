@@ -15,6 +15,18 @@ import { useLocalize } from '~/hooks';
 
 const MAX_BRIEF_SOURCES = 12;
 const PICKER_LIMIT = 100;
+/** A brief still marked running this long after it was created cannot be a
+ * live generation: generation is at most 13 LLM calls, so the server died
+ * mid-run or the completion update was lost. The row reads as failed
+ * instead of spinning forever. */
+const BRIEF_RUNNING_STALE_MS = 15 * 60 * 1000;
+
+function isBriefRunningStale(brief: { status: string; createdAt: string }): boolean {
+  return (
+    brief.status === 'running' &&
+    Date.now() - new Date(brief.createdAt).getTime() > BRIEF_RUNNING_STALE_MS
+  );
+}
 
 type BriefLanguageChoice = 'auto' | 'vi' | 'en';
 
@@ -39,12 +51,6 @@ export default function BriefView() {
   const printRef = useRef<HTMLIFrameElement>(null);
 
   const documents = useLibraryDocumentsQuery({ limit: PICKER_LIMIT });
-  // A running brief finishes server-side, so the list polls until none is left
-  // running instead of waiting for a hand reload to show the finished brief.
-  const briefs = useLibraryBriefsQuery({
-    refetchInterval: (data) =>
-      data?.briefs.some((brief) => brief.status === 'running') ? 5000 : false,
-  });
   const create = useCreateLibraryBriefMutation({
     onSuccess: ({ brief }) => setSelectedBriefId(brief.id),
     onError: (error) =>
@@ -52,6 +58,20 @@ export default function BriefView() {
         message: localize(libraryErrorKey(error, 'com_library_brief_error')),
         status: NotificationSeverity.ERROR,
       }),
+  });
+  // A running brief finishes server-side, so the list polls until none is left
+  // running instead of waiting for a hand reload to show the finished brief.
+  // The poll also runs while a create is in flight: the record is stored as
+  // running before generation starts, but the list only learns about it from
+  // a refetch, and the create call itself does not return until generation
+  // finishes -- without this the running row never appears.
+  const briefs = useLibraryBriefsQuery({
+    refetchInterval: (data) =>
+      create.isLoading ||
+      (data?.briefs.some((brief) => brief.status === 'running' && !isBriefRunningStale(brief)) ??
+        false)
+        ? 5000
+        : false,
   });
   const remove = useDeleteLibraryBriefMutation({
     onSuccess: (_data, id) => {
@@ -70,6 +90,15 @@ export default function BriefView() {
   const selected = list.find((brief) => brief.id === selectedBriefId) ?? null;
   const trimmed = question.trim();
   const ready = trimmed.length > 0 && selectedIds.length > 0 && !create.isLoading;
+  const hasLiveRunning = list.some(
+    (brief) => brief.status === 'running' && !isBriefRunningStale(brief),
+  );
+  // While the create call is in flight the server has already stored the
+  // brief as running, but the list has not refetched yet. Show the
+  // generating row at once from the submitted question; the poll above
+  // replaces it with the real record as soon as the refetch lands.
+  const pendingQuestion = create.isLoading ? (create.variables?.question ?? trimmed) : null;
+  const showPendingRow = pendingQuestion != null && pendingQuestion.length > 0 && !hasLiveRunning;
 
   const toggleId = (id: string) => {
     setSelectedIds((current) => {
@@ -185,8 +214,21 @@ export default function BriefView() {
             {localize('com_ui_loading')}
           </p>
         )}
-        {list.length === 0 && !briefs.isLoading && (
+        {list.length === 0 && !briefs.isLoading && !showPendingRow && (
           <p className="text-text-secondary text-sm">{localize('com_library_brief_empty')}</p>
+        )}
+        {showPendingRow && (
+          <div role="status" className="flex items-stretch gap-2 rounded-md border">
+            <div className="min-w-0 flex-1 p-3 text-left">
+              <span className="block truncate text-sm font-medium">{pendingQuestion}</span>
+              <span className="text-text-secondary block text-xs">
+                <span className="inline-flex items-center gap-1">
+                  <Spinner className="h-3 w-3" />
+                  {localize('com_library_brief_running')}
+                </span>
+              </span>
+            </div>
+          </div>
         )}
         {list.map((brief) => (
           <div key={brief.id} className="flex items-stretch gap-2 rounded-md border">
@@ -199,7 +241,7 @@ export default function BriefView() {
               <span className="block truncate text-sm font-medium">{brief.question}</span>
               <span className="text-text-secondary block text-xs">
                 {new Date(brief.createdAt).toLocaleString()}
-                {brief.status === 'running' && (
+                {brief.status === 'running' && !isBriefRunningStale(brief) && (
                   <>
                     {' · '}
                     <span role="status" className="inline-flex items-center gap-1">
@@ -208,6 +250,7 @@ export default function BriefView() {
                     </span>
                   </>
                 )}
+                {isBriefRunningStale(brief) && ` · ${localize('com_library_brief_failed')}`}
                 {brief.status === 'failed' && ` · ${localize('com_library_brief_failed')}`}
                 {brief.status === 'ready' &&
                   ` · ${brief.sourcesUsed} ${localize('com_library_brief_sources')} · ${brief.wordCount} ${localize('com_library_brief_words')} · $${brief.costUsd.toFixed(4)}`}
@@ -241,12 +284,12 @@ export default function BriefView() {
       {selected && (
         <section className="flex flex-col gap-3">
           <h2 className="text-base font-semibold">{selected.question}</h2>
-          {selected.status === 'failed' && (
+          {(selected.status === 'failed' || isBriefRunningStale(selected)) && (
             <p role="alert" className="text-status-error-strong text-sm">
               {localize('com_library_brief_failed')} {selected.error ?? ''}
             </p>
           )}
-          {selected.status === 'running' && (
+          {selected.status === 'running' && !isBriefRunningStale(selected) && (
             <p role="status" className="flex items-center gap-2 text-sm">
               <Spinner className="h-4 w-4" />
               {localize('com_library_brief_running')}
