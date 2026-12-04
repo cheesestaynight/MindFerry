@@ -220,6 +220,38 @@ describe('brief handlers', () => {
     expect(briefs.map((entry) => entry.id)).toContain(brief.id);
   });
 
+  it('lists the brief as running while generation is still in flight', async () => {
+    const { generateText: base } = stubGenerator();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const generateText = (async (reqArg: never, requestArg: never) => {
+      await gate;
+      return base(reqArg, requestArg);
+    }) as unknown as LibraryTextGenerator;
+    const { handlers, id } = await setup(generateText);
+    const out = reply();
+    const started = handlers.brief(
+      req({ documentIds: [id], question: 'What about sleep?' }),
+      out.response,
+    );
+    // The record is stored as running before the first model call, so a list
+    // fetch while that call is gated already sees it.
+    let listed: { briefs: { status: string }[] } = { briefs: [] };
+    for (let i = 0; i < 20 && listed.briefs.length === 0; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      const probe = reply();
+      await handlers.listBriefs(req({}), probe.response);
+      listed = probe.out.body as { briefs: { status: string }[] };
+    }
+    expect(listed.briefs).toHaveLength(1);
+    expect(listed.briefs[0].status).toBe('running');
+    release();
+    await started;
+    expect(out.out.status).toBe(200);
+  });
+
   it('returns 429 when the model reports the cost cap', async () => {
     const failing = (async () => {
       throw new LibraryModelError('quota_exceeded', 'The AI cost limit has been reached');
@@ -229,6 +261,23 @@ describe('brief handlers', () => {
     await handlers.brief(req({ documentIds: [id], question: 'What about sleep?' }), out.response);
     expect(out.out.status).toBe(429);
     expect(out.out.body).toMatchObject({ error: { code: 'quota_exceeded' } });
+  });
+
+  it('stores the brief as failed when generation hits the cost cap', async () => {
+    const failing = (async () => {
+      throw new LibraryModelError('quota_exceeded', 'The AI cost limit has been reached');
+    }) as unknown as LibraryTextGenerator;
+    const { handlers, id } = await setup(failing);
+    const out = reply();
+    await handlers.brief(req({ documentIds: [id], question: 'What about sleep?' }), out.response);
+    expect(out.out.status).toBe(429);
+    const listed = reply();
+    await handlers.listBriefs(req({}), listed.response);
+    const briefs = (listed.out.body as { briefs: { status: string; error: string | null }[] })
+      .briefs;
+    expect(briefs).toHaveLength(1);
+    expect(briefs[0].status).toBe('failed');
+    expect(briefs[0].error).toContain('AI cost limit');
   });
 
   it('returns one brief by id, and 404 for a missing one', async () => {
