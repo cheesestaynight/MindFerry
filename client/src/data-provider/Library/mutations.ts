@@ -236,6 +236,13 @@ export const useCreateLibraryBriefMutation = (
       queryClient.invalidateQueries([QueryKeys.libraryBriefs]);
       options?.onSuccess?.(data, variables, context);
     },
+    onError: (error, variables, context) => {
+      // The brief record is stored as running before generation starts, so a
+      // failed create call may still leave a finished or failed brief behind;
+      // refetch so it shows up instead of vanishing silently.
+      queryClient.invalidateQueries([QueryKeys.libraryBriefs]);
+      options?.onError?.(error, variables, context);
+    },
   });
 };
 
