@@ -16,6 +16,7 @@ jest.mock('~/hooks', () => ({
 }));
 jest.mock('~/common', () => ({ NotificationSeverity: { ERROR: 'error', SUCCESS: 'success' } }));
 jest.mock('~/data-provider', () => ({
+  useGetBillingSubscription: () => ({ data: undefined }),
   useExportLibraryHighlightsMutation: (options: typeof mockExportOptions) => {
     mockExportOptions = options;
     return { mutate: mockExport, isLoading: mockLoading };

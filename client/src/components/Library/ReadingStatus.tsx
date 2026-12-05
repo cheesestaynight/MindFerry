@@ -1,7 +1,7 @@
 import { Star } from 'lucide-react';
 import { useToastContext } from '@librechat/client';
 import type { TLibraryDocumentSummary, TLibraryReadingStatus } from 'librechat-data-provider';
-import { READING_STATUS_LABEL, READING_STATUSES } from './readingStatus';
+import { READING_STATUS_LABEL, READING_STATUSES } from './readingStatusConstants';
 import { useUpdateLibraryDocumentMutation } from '~/data-provider';
 import { NotificationSeverity } from '~/common';
 import { useLocalize } from '~/hooks';

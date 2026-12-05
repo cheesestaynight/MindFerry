@@ -68,11 +68,15 @@ describe('SummaryField', () => {
     expect(mockSummarize).toHaveBeenCalledWith({ id: 'd1', endpoint: 'Mock', model: 'mock-model' });
   });
 
-  it('asks without a model when there is no chat, leaving it to the deployment’s own', () => {
+  it('falls back to the deployment’s pinned default model when there is no chat', () => {
     mockConversation = null;
     renderField();
     fireEvent.click(screen.getByRole('button', { name: 'com_library_summary_write' }));
-    expect(mockSummarize).toHaveBeenCalledWith({ id: 'd1' });
+    expect(mockSummarize).toHaveBeenCalledWith({
+      id: 'd1',
+      endpoint: 'anthropic',
+      model: 'claude-haiku-4-5-20251001',
+    });
   });
 
   it('shows the draft unsaved, saves it only when kept, and can drop it', () => {

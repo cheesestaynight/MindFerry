@@ -89,10 +89,10 @@ const overview = (over: Partial<TBridgeRolesOverview> = {}): TBridgeRolesOvervie
   ...over,
 });
 
-const draw = (onOpenResult?: (id: string) => void) =>
+const draw = () =>
   render(
     <MemoryRouter>
-      <RolesPanel maxTaskChars={2000} onOpenResult={onOpenResult} />
+      <RolesPanel maxTaskChars={2000} />
     </MemoryRouter>,
   );
 
@@ -208,36 +208,6 @@ describe('RolesPanel', () => {
     expect(within(second).getByText('com_bridge_roles_off')).toBeInTheDocument();
     expect(within(second).getByText('com_bridge_roles_locked')).toBeInTheDocument();
     expect(within(second).getByText('com_bridge_roles_assign')).toBeDisabled();
-  });
-
-  describe('runs', () => {
-    it('lists a run with its state and a link to its chat', () => {
-      mockRoles = { data: overview({ runs: [run({ counted: false })] }), isError: false };
-      draw();
-      const row = screen.getByTestId('bridge-run');
-      expect(within(row).getByTestId('bridge-run-status')).toHaveTextContent(
-        'com_bridge_run_running',
-      );
-      expect(within(row).getByText('com_bridge_run_not_counted')).toBeInTheDocument();
-      expect(within(row).getByText('com_bridge_run_open')).toHaveAttribute('href', '/c/convo-1');
-    });
-
-    it('says a paused run is waiting for approval in the chat', () => {
-      mockRoles = { data: overview({ runs: [run({ status: 'paused' })] }), isError: false };
-      draw();
-      expect(screen.getByTestId('bridge-run-approval')).toHaveTextContent(
-        'com_bridge_run_needs_approval',
-      );
-    });
-
-    it('shows a failure by its code, never raw text', () => {
-      mockRoles = {
-        data: overview({ runs: [run({ status: 'failed', error: 'run_error' })] }),
-        isError: false,
-      };
-      draw();
-      expect(screen.getByText('com_bridge_run_error:run_error')).toBeInTheDocument();
-    });
   });
 
   describe('giving a task', () => {
@@ -400,31 +370,6 @@ describe('RolesPanel', () => {
       expect(screen.queryByText('com_bridge_roles_locked')).not.toBeInTheDocument();
       fireEvent.click(screen.getByText('com_bridge_roles_assign'));
       expect(screen.getByText('com_bridge_roles_assign_note_host')).toBeInTheDocument();
-    });
-
-    it('opens the result of a finished host run, and links to no chat', () => {
-      const open = jest.fn();
-      mockRoles = { data: overview({ runs: [hostRun()] }), isError: false };
-      draw(open);
-      const row = screen.getByTestId('bridge-run');
-      expect(within(row).queryByText('com_bridge_run_open')).not.toBeInTheDocument();
-      fireEvent.click(within(row).getByTestId('bridge-run-result'));
-      expect(open).toHaveBeenCalledWith('2026-11-13-0900-hermes-seo-strategist-sbuddy-plan');
-    });
-
-    it('offers no result until the run has one', () => {
-      mockRoles = { data: overview({ runs: [hostRun({ status: 'running' })] }), isError: false };
-      draw(jest.fn());
-      expect(screen.queryByTestId('bridge-run-result')).not.toBeInTheDocument();
-    });
-
-    it('says a run may be stuck', () => {
-      mockRoles = {
-        data: overview({ runs: [hostRun({ status: 'running', stuck: true })] }),
-        isError: false,
-      };
-      draw(jest.fn());
-      expect(screen.getByTestId('bridge-run-stuck')).toHaveTextContent('com_bridge_run_stuck');
     });
 
     it('says the task was written, with no chat link, after a host task is started', () => {

@@ -6,6 +6,8 @@ import SharedLinkButton from '../SharedLinkButton';
 const mockCreate = jest.fn();
 const mockUpdate = jest.fn();
 const mockDelete = jest.fn();
+const mockEnablePublic = jest.fn();
+const mockDisablePublic = jest.fn();
 const mockShowToast = jest.fn();
 let mockIsSmallScreen = false;
 
@@ -29,6 +31,8 @@ jest.mock('~/data-provider', () => ({
     mutateAsync: mockDelete,
     isLoading: false,
   }),
+  useEnablePublicSharedLinkMutation: () => ({ mutateAsync: mockEnablePublic, isLoading: false }),
+  useDisablePublicSharedLinkMutation: () => ({ mutateAsync: mockDisablePublic, isLoading: false }),
 }));
 
 jest.mock('~/hooks', () => ({
