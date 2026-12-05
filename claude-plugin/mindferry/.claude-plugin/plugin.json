@@ -6,8 +6,8 @@
   "author": {
     "name": "MindFerry"
   },
-  "homepage": "https://github.com/innovatorslabsky/MindFerry/blob/main/docs/mindferry.md",
-  "repository": "https://github.com/innovatorslabsky/MindFerry",
+  "homepage": "https://github.com/cheesestaynight/MindFerry/blob/main/docs/mindferry.md",
+  "repository": "https://github.com/cheesestaynight/MindFerry",
   "license": "MIT",
   "keywords": ["mindferry", "context", "mcp", "memory"],
   "userConfig": {

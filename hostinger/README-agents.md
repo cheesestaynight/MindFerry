@@ -14,7 +14,7 @@ In the repository these files are under `hostinger/`; the commands below save th
 
 ```bash
 cd /opt/agents/mindferry
-B=https://raw.githubusercontent.com/innovatorslabsky/MindFerry/<commit>/hostinger
+B=https://raw.githubusercontent.com/cheesestaynight/MindFerry/<commit>/hostinger
 curl -fsSL "$B/agents-status.py" -o scripts/agents-status.py
 curl -fsSL "$B/test_agents_status.py" -o scripts/test_agents_status.py
 chmod +x scripts/agents-status.py
@@ -85,7 +85,7 @@ Any `MISSING` means stop: Docker would create the missing folder owned by root.
 ```bash
 cp -p compose.yaml compose.yaml.before-bridge
 mkdir -p ~/incoming && cd ~/incoming
-curl -fsSL -o mindferry-$SHA.tar.gz https://github.com/innovatorslabsky/MindFerry/archive/$SHA.tar.gz
+curl -fsSL -o mindferry-$SHA.tar.gz https://github.com/cheesestaynight/MindFerry/archive/$SHA.tar.gz
 mkdir -p /opt/agents/mindferry/src-bridge
 tar xzf mindferry-$SHA.tar.gz -C /opt/agents/mindferry/src-bridge --strip-components=1
 cd /opt/agents/mindferry

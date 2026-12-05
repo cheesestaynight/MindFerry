@@ -131,7 +131,7 @@ MindFerry 是一个自托管的 AI 对话平台，在一个注重隐私的统一
 
 - **官方网站：** [mindferry.boetha.com](https://mindferry.boetha.com)
 - **帮助文档：** [docs/mindferry.md](docs/mindferry.md)
-- **发布页面：** [github.com/innovatorslabsky/MindFerry/releases](https://github.com/innovatorslabsky/MindFerry/releases)
+- **发布页面：** [github.com/cheesestaynight/MindFerry/releases](https://github.com/cheesestaynight/MindFerry/releases)
 
 ---
 

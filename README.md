@@ -31,7 +31,7 @@
 - **Observability:** Inspect ordered model conversations, tool rounds, and costs in the Trace Viewer; export correlated application logs through OpenTelemetry, configure allowlisted Langfuse trace identity and metadata, tag browser diagnostics with client build IDs, and scope Insights to authorized Agents.
 - **Reliability and security:** Strengthened Agent continuation and checkpoint recovery, Redis liveness detection, DocumentDB coordination, OpenID and MCP OAuth sessions, shared-link throttling, tenant isolation, attachment bounds, and upload error handling.
 
-Read the [full v0.8.8 changelog](https://github.com/innovatorslabsky/MindFerry/releases).
+Read the [full v0.8.8 changelog](https://github.com/cheesestaynight/MindFerry/releases).
 
 # ✨ Features
 
@@ -156,16 +156,16 @@ Open source, actively developed, and built for anyone who values control over th
 
 - **Website:** [mindferry.boetha.com](https://mindferry.boetha.com)
 - **Documentation:** [docs/mindferry.md](docs/mindferry.md)
-- **Releases:** [github.com/innovatorslabsky/MindFerry/releases](https://github.com/innovatorslabsky/MindFerry/releases)
+- **Releases:** [github.com/cheesestaynight/MindFerry/releases](https://github.com/cheesestaynight/MindFerry/releases)
 
 ---
 
 ## 📝 Changelog
 
 Keep up with the latest updates by visiting the releases page and notes:
-- [Releases](https://github.com/innovatorslabsky/MindFerry/releases)
+- [Releases](https://github.com/cheesestaynight/MindFerry/releases)
 
-**⚠️ Please consult the [releases](https://github.com/innovatorslabsky/MindFerry/releases) for breaking changes before updating.**
+**⚠️ Please consult the [releases](https://github.com/cheesestaynight/MindFerry/releases) for breaking changes before updating.**
 
 ---
 
@@ -181,6 +181,6 @@ If you'd like to help translate MindFerry into your language, we'd love your con
 
 ## 💖 This project exists in its current state thanks to all the people who contribute
 
-<a href="https://github.com/innovatorslabsky/MindFerry/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=innovatorslabsky/MindFerry" />
+<a href="https://github.com/cheesestaynight/MindFerry/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=cheesestaynight/MindFerry" />
 </a>

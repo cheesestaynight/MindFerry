@@ -1,6 +1,6 @@
 # MindFerry Claude Code plugin
 
-Connects Claude Code to your [MindFerry](https://github.com/innovatorslabsky/MindFerry) context
+Connects Claude Code to your [MindFerry](https://github.com/cheesestaynight/MindFerry) context
 hub automatically: mounts the hub as an MCP server, reads its notes at the start of every
 session, and (once configured) saves a summary back when a session ends — the automatic version
 of the manual steps in
