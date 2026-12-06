@@ -14,7 +14,7 @@ import {
   useImportLibraryGoodreadsMutation,
   useImportLibraryKindleMutation,
 } from '~/data-provider';
-import { READING_STATUS_LABEL, READING_STATUSES } from './readingStatus';
+import { READING_STATUS_LABEL, READING_STATUSES } from './readingStatusConstants';
 import { libraryErrorCode, libraryErrorKey } from './errors';
 import { NotificationSeverity } from '~/common';
 import { useLocalize } from '~/hooks';

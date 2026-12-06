@@ -28,7 +28,7 @@ import {
   useUpdateLibraryDocumentMutation,
   useUploadLibraryFileMutation,
 } from '~/data-provider';
-import { READING_STATUS_LABEL, READING_STATUSES } from './readingStatus';
+import { READING_STATUS_LABEL, READING_STATUSES } from './readingStatusConstants';
 import { SubscriptionBanner } from '~/components/Pricing';
 import RaindropSyncButton from './RaindropSyncButton';
 import SkyloomSyncButton from './SkyloomSyncButton';

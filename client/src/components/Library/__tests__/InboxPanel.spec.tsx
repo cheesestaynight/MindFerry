@@ -15,6 +15,7 @@ jest.mock('~/hooks', () => ({
 jest.mock('~/common', () => ({ NotificationSeverity: { ERROR: 'error', SUCCESS: 'success' } }));
 jest.mock('~/data-provider', () => ({
   useLibraryInboxQuery: () => mockInbox,
+  useGetBillingSubscription: () => ({ data: undefined }),
   useRotateLibraryInboxMutation: (options: typeof rotateOptions) => {
     rotateOptions = options;
     return { mutate: mockRotate, isLoading: false };

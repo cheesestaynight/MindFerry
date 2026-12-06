@@ -27,6 +27,7 @@ jest.mock('~/hooks', () => ({
 jest.mock('~/common', () => ({ NotificationSeverity: { ERROR: 'error', SUCCESS: 'success' } }));
 jest.mock('~/data-provider', () => ({
   useLibraryCountQuery: () => mockCount,
+  useGetBillingSubscription: () => ({ data: undefined }),
   useStartLibraryAskMutation: (options: typeof startOptions) => {
     startOptions = options;
     return { mutate: mockStart, isLoading: false };
