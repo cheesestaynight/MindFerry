@@ -116,11 +116,21 @@ jobs:
             client/node_modules
             packages/client/node_modules
             packages/data-provider/node_modules
-          key: node-modules-frontend-${{ runner.os }}-24.16.0-${{ hashFiles('package-lock.json') }}
+          # Cache key bumped (dupmod-v1): run #68 failed with duplicate
+          # react/axios copies in the installed tree (null React dispatcher
+          # -> "Cannot read properties of null (reading 'useContext')",
+          # unmocked axios -> "AxiosError: Network Error"). A fresh npm ci
+          # from package-lock.json installs exactly one copy of each.
+          key: node-modules-frontend-${{ runner.os }}-24.16.0-dupmod-v1-${{ hashFiles('package-lock.json') }}
 
       - name: Install dependencies
         if: steps.cache-node-modules.outputs.cache-hit != 'true'
         run: npm ci
+
+      - name: Verify singleton dependencies (one copy of React/Axios)
+        # Fails fast if the installed tree carries duplicate react, react-dom,
+        # axios or @tanstack/react-query copies (see scripts/check-singleton-deps.cjs).
+        run: node scripts/check-singleton-deps.cjs
 
       - name: Download data-provider build
         uses: actions/download-artifact@v7
