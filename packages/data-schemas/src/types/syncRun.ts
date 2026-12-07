@@ -85,7 +85,14 @@ export interface AdminCronStatus {
   name: string;
   schedule: string | null;
   lastRunAt: Date | null;
-  status: 'ok' | 'error' | 'unknown';
+  /**
+   * `ok` / `error` from the latest recorded run; `unknown` when the job has
+   * a record source but never ran (or a run is still in flight); `untracked`
+   * when the backend has no record source for the job at all — a host-only
+   * job whose runs the backend can never observe — so the page never mistakes
+   * "no record" for "not working".
+   */
+  status: 'ok' | 'error' | 'unknown' | 'untracked';
 }
 
 /** One recent error in `GET /api/admin/health` (safe fixed text only). */

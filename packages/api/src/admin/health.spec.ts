@@ -134,8 +134,8 @@ describe('createAdminHealthHandlers', () => {
           status: 'error',
         },
         { name: 'vault-export', schedule: '02:30 UTC daily', lastRunAt: null, status: 'unknown' },
-        { name: 'backup', schedule: '03:30 daily', lastRunAt: null, status: 'unknown' },
-        { name: 'lint', schedule: 'nightly', lastRunAt: null, status: 'unknown' },
+        { name: 'backup', schedule: '03:30 UTC daily', lastRunAt: null, status: 'untracked' },
+        { name: 'lint', schedule: '03:30 UTC daily', lastRunAt: null, status: 'untracked' },
       ]);
       // Newest first: the failed run finished at 03:07, the failed audit
       // entry was written at 03:06, so the run sorts first.
@@ -171,6 +171,52 @@ describe('createAdminHealthHandlers', () => {
         name: 'raindrop-sync',
         schedule: '03:30 UTC daily',
         lastRunAt: new Date('2026-12-01T03:00:00Z'),
+        status: 'unknown',
+      });
+    });
+
+    it('reports host-only jobs as untracked, never unknown', async () => {
+      // Backup and lint run on the host and write nothing the backend can
+      // read, so no SyncRun record can ever exist for them: the page must
+      // say "untracked" (cannot observe) rather than "unknown" (never ran).
+      const deps = createDeps({
+        listLatestSyncRuns: jest
+          .fn()
+          .mockResolvedValue([
+            mockRun({ source: 'raindrop', status: 'success' }),
+            mockRun({ source: 'skyloom', status: 'success' }),
+          ]),
+      });
+      const handlers = createAdminHealthHandlers(deps);
+      const { req, res, status, json } = createReqRes();
+
+      await handlers.getHealth(req, res);
+
+      expect(status).toHaveBeenCalledWith(200);
+      const crons = json.mock.calls[0][0].crons as Array<{
+        name: string;
+        lastRunAt: unknown;
+        status: string;
+      }>;
+      expect(crons.find((cron) => cron.name === 'backup')).toEqual({
+        name: 'backup',
+        schedule: '03:30 UTC daily',
+        lastRunAt: null,
+        status: 'untracked',
+      });
+      expect(crons.find((cron) => cron.name === 'lint')).toEqual({
+        name: 'lint',
+        schedule: '03:30 UTC daily',
+        lastRunAt: null,
+        status: 'untracked',
+      });
+      // Vault has a record source but no run yet: still 'unknown', a real
+      // signal that its recording is missing (export-vault.js does not
+      // claim/finish a SyncRun yet).
+      expect(crons.find((cron) => cron.name === 'vault-export')).toEqual({
+        name: 'vault-export',
+        schedule: '02:30 UTC daily',
+        lastRunAt: null,
         status: 'unknown',
       });
     });

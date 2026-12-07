@@ -785,6 +785,11 @@ export function createTransactionMethods(
   /**
    * Sum of `tokenCredits` across all Balance docs, for the admin health
    * totals. A missing/empty collection sums to 0.
+   *
+   * Rounded to 2 decimals: `tokenCredits` is a float built by repeated
+   * fractional-credit arithmetic, so stored values carry binary float noise
+   * (live: a single doc reads 4951579.850000001). One credit is $0.000001,
+   * so anything past 2 decimals is noise in a displayed total, not money.
    */
   async function sumAllTokenCredits(): Promise<number> {
     const Balance = mongoose.models.Balance as Model<IBalance>;
@@ -792,7 +797,10 @@ export function createTransactionMethods(
       { $group: { _id: null, total: { $sum: '$tokenCredits' } } },
     ]);
     const total = (result[0] as { total?: number } | undefined)?.total;
-    return typeof total === 'number' ? total : 0;
+    if (typeof total !== 'number') {
+      return 0;
+    }
+    return Math.round(total * 100) / 100;
   }
 
   return {

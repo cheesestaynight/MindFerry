@@ -1868,4 +1868,21 @@ describe('sumAllTokenCredits', () => {
     });
     expect(await sumAllTokenCredits()).toBe(0);
   });
+
+  test('rounds binary float noise to 2 decimals', async () => {
+    const { sumAllTokenCredits } = createTransactionMethods(mongoose, {
+      getMultiplier,
+      getCacheMultiplier,
+    });
+    // Fractional credits accumulate binary float noise (live: a single doc
+    // read 4951579.850000001); the total is a displayed 2-decimal figure.
+    await Balance.create({ user: new mongoose.Types.ObjectId(), tokenCredits: 0.1 });
+    await Balance.create({ user: new mongoose.Types.ObjectId(), tokenCredits: 0.2 });
+    expect(await sumAllTokenCredits()).toBe(0.3);
+    await Balance.create({
+      user: new mongoose.Types.ObjectId(),
+      tokenCredits: 4951579.850000001,
+    });
+    expect(await sumAllTokenCredits()).toBe(4951580.15);
+  });
 });
