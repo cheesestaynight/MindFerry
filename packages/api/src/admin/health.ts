@@ -28,14 +28,16 @@ import type { ServerRequest } from '~/types/http';
  * and skyloom both run 03:30 UTC, vault 02:30 UTC, backup 03:30 UTC; lint
  * runs 03:30 UTC nightly. `lastRunAt` comes from SyncRun records for
  * raindrop/skyloom/vault — the sync cron scripts claim and finish a run
- * (see `api/server/scripts/sync-run.js`), and the vault export script is
- * expected to do the same once it lands on main, so a vault run with no
- * record yet reads 'unknown', never a fabricated run. Backup (host
- * `mf-mongodump.sh`) and lint (host `mf-l2-lint.py`) have no record source
- * the backend can read — they run on the host, log to host files the
- * backend container cannot see, and write nothing to Mongo — so they
- * report 'untracked' instead of 'unknown': the backend is saying "I cannot
- * observe this job", not "I don't know if it works".
+ * (see `api/server/scripts/sync-run.js`), and the vault export script does
+ * the same (`api/server/scripts/export-vault.js` claims a 'vault' run
+ * before writing files and finishes it after), so a vault run with no
+ * record yet reads 'unknown', never a fabricated run — it never ran, or
+ * its recording broke. Backup (host `mf-mongodump.sh`) and lint (host
+ * `mf-l2-lint.py`) have no record source the backend can read — they run
+ * on the host, log to host files the backend container cannot see, and
+ * write nothing to Mongo — so they report 'untracked' instead of
+ * 'unknown': the backend is saying "I cannot observe this job", not "I
+ * don't know if it works".
  */
 
 const RECENT_ERRORS_LIMIT = 10;
