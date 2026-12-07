@@ -211,14 +211,96 @@ describe('createAdminHealthHandlers', () => {
         status: 'untracked',
       });
       // Vault has a record source but no run yet: still 'unknown', a real
-      // signal that its recording is missing (export-vault.js does not
-      // claim/finish a SyncRun yet).
+      // signal that it never ran or its recording broke.
       expect(crons.find((cron) => cron.name === 'vault-export')).toEqual({
         name: 'vault-export',
         schedule: '02:30 UTC daily',
         lastRunAt: null,
         status: 'unknown',
       });
+    });
+
+    it('reports a successful vault run as ok with its last run', async () => {
+      const deps = createDeps({
+        listLatestSyncRuns: jest.fn().mockResolvedValue([
+          mockRun({
+            source: 'vault',
+            status: 'success',
+            startedAt: new Date('2026-12-07T02:30:00Z'),
+            finishedAt: new Date('2026-12-07T02:31:00Z'),
+            docsSynced: 70,
+          }),
+        ]),
+      });
+      const handlers = createAdminHealthHandlers(deps);
+      const { req, res, status, json } = createReqRes();
+
+      await handlers.getHealth(req, res);
+
+      expect(status).toHaveBeenCalledWith(200);
+      const crons = json.mock.calls[0][0].crons as Array<{
+        name: string;
+        schedule: string;
+        lastRunAt: unknown;
+        status: string;
+      }>;
+      expect(crons.find((cron) => cron.name === 'vault-export')).toEqual({
+        name: 'vault-export',
+        schedule: '02:30 UTC daily',
+        lastRunAt: new Date('2026-12-07T02:30:00Z'),
+        status: 'ok',
+      });
+    });
+
+    it('reports a failed vault run as error', async () => {
+      const deps = createDeps({
+        listLatestSyncRuns: jest.fn().mockResolvedValue([
+          mockRun({
+            source: 'vault',
+            status: 'failed',
+            startedAt: new Date('2026-12-07T02:30:00Z'),
+            finishedAt: new Date('2026-12-07T02:30:30Z'),
+            docsSynced: 0,
+            error: 'sync-failed',
+          }),
+        ]),
+        listRecentFailedSyncRuns: jest.fn().mockResolvedValue([
+          mockRun({
+            source: 'vault',
+            status: 'failed',
+            startedAt: new Date('2026-12-07T02:30:00Z'),
+            finishedAt: new Date('2026-12-07T02:30:30Z'),
+            docsSynced: 0,
+            error: 'sync-failed',
+          }),
+        ]),
+      });
+      const handlers = createAdminHealthHandlers(deps);
+      const { req, res, status, json } = createReqRes();
+
+      await handlers.getHealth(req, res);
+
+      expect(status).toHaveBeenCalledWith(200);
+      const body = json.mock.calls[0][0];
+      const crons = body.crons as Array<{
+        name: string;
+        schedule: string;
+        lastRunAt: unknown;
+        status: string;
+      }>;
+      expect(crons.find((cron) => cron.name === 'vault-export')).toEqual({
+        name: 'vault-export',
+        schedule: '02:30 UTC daily',
+        lastRunAt: new Date('2026-12-07T02:30:00Z'),
+        status: 'error',
+      });
+      expect(body.recentErrors).toEqual([
+        {
+          at: new Date('2026-12-07T02:30:30Z'),
+          source: 'vault',
+          message: 'Sync run failed (sync-failed)',
+        },
+      ]);
     });
 
     it('reports mongo error in-band when the ping fails but reads succeed', async () => {
