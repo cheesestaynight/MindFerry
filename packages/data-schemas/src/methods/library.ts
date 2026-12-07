@@ -1339,7 +1339,16 @@ export function createLibraryMethods(mongoose: typeof import('mongoose')): Libra
       if (a.substantive !== b.substantive) {
         return a.substantive ? -1 : 1;
       }
-      return b.score - a.score;
+      if (b.score !== a.score) {
+        return b.score - a.score;
+      }
+      // Deterministic tie-break: equal adjusted scores must not depend on the
+      // order MongoDB returns $text candidates in, which is unspecified for
+      // equal textScores. The A4 retrieval run hash (retrieval-question-set.cjs)
+      // flipped between identical live runs on ties in the lower ranks, so the
+      // final order is pinned to the document id. This changes order only, never
+      // any ranking weight.
+      return String(a.doc._id).localeCompare(String(b.doc._id));
     });
     return ranked.map(({ doc }) => doc);
   }
@@ -1368,7 +1377,7 @@ export function createLibraryMethods(mongoose: typeof import('mongoose')): Libra
       },
       { ...SUMMARY_PROJECTION, score: { $meta: 'textScore' } },
     )
-      .sort({ score: { $meta: 'textScore' } })
+      .sort({ score: { $meta: 'textScore' }, _id: 1 })
       .limit(limit)
       .lean()) as unknown as (ILibraryDocument & { score?: number })[];
     return rankLibrarySearchResults(docs, term).map(toSummary);
