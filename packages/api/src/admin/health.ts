@@ -24,11 +24,18 @@ import type { ServerRequest } from '~/types/http';
  * path checked is reported.
  *
  * Cron schedules are static, live-verified from the host crontab (read
- * 2026-12-02 during deploy verification): raindrop and skyloom both run
- * 03:30 UTC, vault 02:30 UTC, backup 03:30; lint runs nightly (no time
- * stated). `lastRunAt` comes
- * from SyncRun records for raindrop/skyloom only — no audit action exists
- * for backup, lint or vault, so theirs is always null until one is added.
+ * 2026-12-02 during deploy verification, re-checked 2026-12-06): raindrop
+ * and skyloom both run 03:30 UTC, vault 02:30 UTC, backup 03:30 UTC; lint
+ * runs 03:30 UTC nightly. `lastRunAt` comes from SyncRun records for
+ * raindrop/skyloom/vault — the sync cron scripts claim and finish a run
+ * (see `api/server/scripts/sync-run.js`), and the vault export script is
+ * expected to do the same once it lands on main, so a vault run with no
+ * record yet reads 'unknown', never a fabricated run. Backup (host
+ * `mf-mongodump.sh`) and lint (host `mf-l2-lint.py`) have no record source
+ * the backend can read — they run on the host, log to host files the
+ * backend container cannot see, and write nothing to Mongo — so they
+ * report 'untracked' instead of 'unknown': the backend is saying "I cannot
+ * observe this job", not "I don't know if it works".
  */
 
 const RECENT_ERRORS_LIMIT = 10;
@@ -37,17 +44,32 @@ interface CronDefinition {
   name: string;
   schedule: string;
   source?: SyncSource;
+  /**
+   * False for host-only jobs the backend can never observe (no SyncRun
+   * record, no audit action, no readable log): they report 'untracked'.
+   * Defaults to true — a job with a record source but no run yet is
+   * 'unknown', which is a real signal (it never ran, or its recording broke).
+   */
+  tracked?: boolean;
 }
 
 const ADMIN_CRONS: CronDefinition[] = [
   { name: 'raindrop-sync', schedule: '03:30 UTC daily', source: 'raindrop' },
   { name: 'skyloom-sync', schedule: '03:30 UTC daily', source: 'skyloom' },
   { name: 'vault-export', schedule: '02:30 UTC daily', source: 'vault' },
-  { name: 'backup', schedule: '03:30 daily' },
-  { name: 'lint', schedule: 'nightly' },
+  { name: 'backup', schedule: '03:30 UTC daily', tracked: false },
+  { name: 'lint', schedule: '03:30 UTC daily', tracked: false },
 ];
 
 function toCronStatus(definition: CronDefinition, run: SyncRunRecord | undefined): AdminCronStatus {
+  if (definition.tracked === false) {
+    return {
+      name: definition.name,
+      schedule: definition.schedule,
+      lastRunAt: null,
+      status: 'untracked',
+    };
+  }
   if (!run) {
     return {
       name: definition.name,
