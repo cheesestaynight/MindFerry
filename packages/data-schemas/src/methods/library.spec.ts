@@ -253,6 +253,36 @@ describe('search ranking', () => {
     const found = await methods.searchLibraryDocuments(userA, query, 10);
     expect(found.map((d) => d.urlKey)).toEqual(['rank-broad', 'rank-narrow']);
   });
+
+  it('breaks equal-score ties by document id, in the same order every time', async () => {
+    const text = `Claude Code Codex${filler(179)}`;
+    const first = await methods.saveLibraryDocument(
+      userA,
+      doc({
+        urlKey: 'rank-tie-a',
+        title: 'Claude Code Codex guide',
+        text,
+        wordCount: 182,
+      }),
+    );
+    const second = await methods.saveLibraryDocument(
+      userA,
+      doc({
+        urlKey: 'rank-tie-b',
+        title: 'Claude Code Codex guide',
+        text,
+        wordCount: 182,
+      }),
+    );
+    // Identical title, text and word count, so identical $text and adjusted
+    // scores: the order must come from the id tie-break, not from the order
+    // MongoDB happens to return the candidates in.
+    const expected = [first.document.id, second.document.id].sort();
+    const found = await methods.searchLibraryDocuments(userA, query, 10);
+    expect(found.map((d) => d.id)).toEqual(expected);
+    const again = await methods.searchLibraryDocuments(userA, query, 10);
+    expect(again.map((d) => d.id)).toEqual(expected);
+  });
 });
 
 describe('deleteLibraryBrief', () => {
