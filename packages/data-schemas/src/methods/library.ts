@@ -1276,6 +1276,14 @@ export function createLibraryMethods(mongoose: typeof import('mongoose')): Libra
   const MIN_SUBSTANCE_WORDS = 50;
 
   /**
+   * The substance bonus stops here: log10(wordCount + 1) - 1 reaches ~1.3 at
+   * 200 words, and past that a document must win on relevance, not length.
+   * Without the cap an 11,000-word document earned +3.1 on length alone and
+   * outranked a short document that actually answered the question.
+   */
+  const MAX_SUBSTANCE_BONUS = 1.3;
+
+  /**
    * How much extra a document earns for being long enough to discuss the
    * topic, on top of `substanceBonus`. It grows with the log of the word
    * count past the substance bar and stops at +0.6 (reached at 200 words),
@@ -1303,8 +1311,9 @@ export function createLibraryMethods(mongoose: typeof import('mongoose')): Libra
    * and adds four bounded signals from the summary projection: title relevance
    * (+0.25 per distinct query term present as a whole word in the title,
    * capped at +0.5, so a title that merely lists the tools cannot dominate),
-   * substance (log10(wordCount + 1) - 1, floored at 0, so
-   * a 10-word post adds ~0 and a 200+ word document adds ~1.3), depth
+   * substance (log10(wordCount + 1) - 1, floored at 0 and capped at +1.3, so
+   * a 10-word post adds ~0 and a document stops earning for length past
+   * 200 words), depth
    * (log10(wordCount / 50), floored at 0 and capped at +0.6, so a document
    * keeps earning for length up to 200 words and no further), and title
    * coverage (+0.17 per distinct query term present in the title, capped
@@ -1323,7 +1332,10 @@ export function createLibraryMethods(mongoose: typeof import('mongoose')): Libra
       const titleWords = new Set((doc.title ?? '').toLowerCase().split(/[^a-z0-9]+/));
       const titleHits = terms.filter((term) => titleWords.has(term)).length;
       const titleBonus = Math.min(0.5, 0.25 * titleHits);
-      const substanceBonus = Math.max(0, Math.log10((doc.wordCount ?? 0) + 1) - 1);
+      const substanceBonus = Math.min(
+        MAX_SUBSTANCE_BONUS,
+        Math.max(0, Math.log10((doc.wordCount ?? 0) + 1) - 1),
+      );
       const depthBonus = Math.min(
         MAX_DEPTH_BONUS,
         Math.max(0, Math.log10((doc.wordCount ?? 0) / 50)),

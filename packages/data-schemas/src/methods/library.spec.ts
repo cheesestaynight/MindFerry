@@ -231,6 +231,38 @@ describe('search ranking', () => {
     expect(found.map((d) => d.wordCount)).toEqual([182, 60, 28]);
   });
 
+  it('ranks a short document that answers the question above a very long log that only mentions a few query terms', async () => {
+    const q14 =
+      'Which open-source LegalTech tool turns Claude Code into a 24/7 AI lawyer that scans contracts, flags legal risks and drafts NDAs for freelancers and startups?';
+    // Both documents mention the same concepts the same number of times, so
+    // their $text scores are close; the order is decided by the title and
+    // length bonuses, which is exactly the live Q14 situation.
+    const concepts =
+      'LegalTech tool turns Claude Code into a 24/7 AI lawyer that scans contracts flags legal risks drafts NDAs freelancers startups';
+    await methods.saveLibraryDocument(
+      userA,
+      doc({
+        urlKey: 'rank-answer',
+        title: 'AI lawyer',
+        text: `${concepts}${filler(69)}`,
+        wordCount: 87,
+      }),
+    );
+    await methods.saveLibraryDocument(
+      userA,
+      doc({
+        urlKey: 'rank-log',
+        title: 'Weekly notes',
+        text: `${concepts}${filler(11524)}`,
+        wordCount: 11542,
+      }),
+    );
+    // The log's uncapped length bonus (+3.1) used to outrank the answer;
+    // the substance bonus now stops at +1.3 past 200 words, so relevance wins.
+    const found = await methods.searchLibraryDocuments(userA, q14, 10);
+    expect(found.map((d) => d.urlKey)).toEqual(['rank-answer', 'rank-log']);
+  });
+
   it('ranks a document that covers more query terms above one that covers fewer at the same length', async () => {
     await methods.saveLibraryDocument(
       userA,
