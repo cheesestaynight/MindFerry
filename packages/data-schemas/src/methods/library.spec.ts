@@ -263,6 +263,38 @@ describe('search ranking', () => {
     expect(found.map((d) => d.urlKey)).toEqual(['rank-answer', 'rank-log']);
   });
 
+  it('ranks a short answer above a very long log that repeats the query terms many times', async () => {
+    const q14 =
+      'Which open-source LegalTech tool turns Claude Code into a 24/7 AI lawyer that scans contracts, flags legal risks and drafts NDAs for freelancers and startups?';
+    // The log repeats the concepts twice, so its raw $text textScore beats
+    // the answer's (live Q14: PetVee 13.62 vs AI Legal 12.27; here the
+    // measured test scores are 13.50 vs 12.10). The length penalty past 200
+    // words (-1.76 here) takes that term-frequency edge away, so the
+    // document that actually answers the question wins.
+    const concepts =
+      'LegalTech tool turns Claude Code into a 24/7 AI lawyer that scans contracts flags legal risks drafts NDAs freelancers startups';
+    await methods.saveLibraryDocument(
+      userA,
+      doc({
+        urlKey: 'rank-answer-c3',
+        title: 'AI Legal Claude Code lawyer',
+        text: `${concepts}${filler(69)}`,
+        wordCount: 87,
+      }),
+    );
+    await methods.saveLibraryDocument(
+      userA,
+      doc({
+        urlKey: 'rank-log-c3',
+        title: 'Weekly notes',
+        text: `${Array(2).fill(concepts).join(' ')}${filler(11502)}`,
+        wordCount: 11542,
+      }),
+    );
+    const found = await methods.searchLibraryDocuments(userA, q14, 10);
+    expect(found.map((d) => d.urlKey)).toEqual(['rank-answer-c3', 'rank-log-c3']);
+  });
+
   it('ranks a document that covers more query terms above one that covers fewer at the same length', async () => {
     await methods.saveLibraryDocument(
       userA,

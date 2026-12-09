@@ -1284,6 +1284,17 @@ export function createLibraryMethods(mongoose: typeof import('mongoose')): Libra
   const MAX_SUBSTANCE_BONUS = 1.3;
 
   /**
+   * Past this many words, MongoDB $text textScore keeps growing with term
+   * frequency in the body, so a very long document can outrank a short one
+   * that actually answers the question. The ranking subtracts
+   * log10(wordCount / LENGTH_PENALTY_WORDS) from textScore past this point —
+   * the same 200-word saturation point and log scale the substance and depth
+   * bonuses already use — so length stops helping a document's relevance
+   * score past 200 words.
+   */
+  const LENGTH_PENALTY_WORDS = 200;
+
+  /**
    * How much extra a document earns for being long enough to discuss the
    * topic, on top of `substanceBonus`. It grows with the log of the word
    * count past the substance bar and stops at +0.6 (reached at 200 words),
@@ -1307,8 +1318,10 @@ export function createLibraryMethods(mongoose: typeof import('mongoose')): Libra
   /**
    * Re-rank MongoDB $text candidates. $text textScore rewards term density, so a
    * one-sentence post that lists every query term outranks a longer document
-   * that discusses the topic. The adjusted score keeps textScore as the base
-   * and adds four bounded signals from the summary projection: title relevance
+   * that discusses the topic. The adjusted score keeps textScore as the base,
+   * minus a length penalty past 200 words (log10(wordCount / 200), so a very
+   * long document cannot win on raw term frequency in its body alone), and
+   * adds four bounded signals from the summary projection: title relevance
    * (+0.25 per distinct query term present as a whole word in the title,
    * capped at +0.5, so a title that merely lists the tools cannot dominate),
    * substance (log10(wordCount + 1) - 1, floored at 0 and capped at +1.3, so
@@ -1332,6 +1345,7 @@ export function createLibraryMethods(mongoose: typeof import('mongoose')): Libra
       const titleWords = new Set((doc.title ?? '').toLowerCase().split(/[^a-z0-9]+/));
       const titleHits = terms.filter((term) => titleWords.has(term)).length;
       const titleBonus = Math.min(0.5, 0.25 * titleHits);
+      const lengthPenalty = Math.max(0, Math.log10((doc.wordCount ?? 0) / LENGTH_PENALTY_WORDS));
       const substanceBonus = Math.min(
         MAX_SUBSTANCE_BONUS,
         Math.max(0, Math.log10((doc.wordCount ?? 0) + 1) - 1),
@@ -1344,7 +1358,13 @@ export function createLibraryMethods(mongoose: typeof import('mongoose')): Libra
       return {
         doc,
         substantive: (doc.wordCount ?? 0) >= MIN_SUBSTANCE_WORDS,
-        score: (doc.score ?? 0) + titleBonus + substanceBonus + depthBonus + coverageBonus,
+        score:
+          (doc.score ?? 0) -
+          lengthPenalty +
+          titleBonus +
+          substanceBonus +
+          depthBonus +
+          coverageBonus,
       };
     });
     ranked.sort((a, b) => {
